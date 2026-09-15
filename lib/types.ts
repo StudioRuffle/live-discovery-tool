@@ -98,18 +98,81 @@ export interface PriorityRankingResponsePayload {
   order: string[];
 }
 
+// A question renders as a plain textarea unless `kind` says otherwise.
+// Every field below `text` is optional so pre-typed configs (`{id,text}`
+// only, e.g. supabase/seed.sql) keep parsing and rendering exactly as
+// before - they're just untyped `kind: "text"` questions with no section.
+export type QuestionnaireQuestionKind =
+  | "text"
+  | "choice" // single-select from `options`, rendered as big tappable buttons
+  | "scale" // one 1-5 (or scaleMin..scaleMax) selector
+  | "scales" // a labelled grid of 1-5 selectors, one per `rows` entry
+  | "ranking" // reorder `items` most-important-first
+  | "fill" // fill-in-the-blank: `template` sentence with `___` blanks, repeated `count` times
+  | "wordbank"; // tap-to-pick word chips into one or more capped groups
+
+export interface QuestionnaireScaleRow {
+  id: string;
+  label: string;
+  minLabel?: string;
+  maxLabel?: string;
+}
+
+export interface QuestionnaireRankItem {
+  id: string;
+  label: string;
+}
+
+export interface QuestionnaireWordGroup {
+  id: string;
+  label: string;
+  max: number; // most chips this group accepts
+}
+
 export interface QuestionnaireQuestion {
   id: string;
   text: string;
+  // Groups questions under a large divider heading on the fill-out page.
+  // Sections render in first-seen order; questions with no section sit in
+  // an unlabelled leading group.
+  section?: string;
+  help?: string; // small helper line under the question
+  kind?: QuestionnaireQuestionKind; // default "text"
+  options?: string[]; // kind "choice"
+  allowNote?: boolean; // kind "choice" | "scale" - adds an optional "why" field
+  scaleMin?: number; // kind "scale" - default 1
+  scaleMax?: number; // kind "scale" - default 5
+  minLabel?: string; // kind "scale"
+  maxLabel?: string; // kind "scale"
+  rows?: QuestionnaireScaleRow[]; // kind "scales"
+  items?: QuestionnaireRankItem[]; // kind "ranking"
+  template?: string; // kind "fill" - sentence with `___` marking each blank
+  count?: number; // kind "fill" - how many copies of the sentence to fill in (default 1)
+  blankWidth?: "sm" | "lg"; // kind "fill" - "lg" = a phrase-width blank (default "sm", a word)
+  blankWidths?: ("sm" | "lg")[]; // kind "fill" - per-blank width; overrides blankWidth
+  wordOptions?: string[]; // kind "wordbank" - suggested chips (shared by all groups)
+  wordGroups?: QuestionnaireWordGroup[]; // kind "wordbank"
+  allowCustom?: boolean; // kind "wordbank" - allow typing a word not in the bank
 }
 
 export interface QuestionnaireConfig {
   questions: QuestionnaireQuestion[];
 }
 
+// `text` is always a human-readable summary of the answer, whatever the
+// kind - the facilitator results panel renders that and nothing else, so
+// typed answers need no changes there. The structured fields below are
+// extra, for any later use.
 export interface QuestionnaireAnswer {
   questionId: string;
   text: string;
+  kind?: QuestionnaireQuestionKind;
+  value?: string | number; // choice option / scale number
+  note?: string;
+  rows?: { id: string; value: number }[]; // kind "scales"
+  order?: string[]; // kind "ranking" - item ids, most important first
+  fills?: string[][]; // kind "fill" - [sentenceIndex][blankIndex]
+  words?: Record<string, string[]>; // kind "wordbank" - groupId -> chosen words
 }
 
 // One row per respondent for the whole exercise, same shape as
