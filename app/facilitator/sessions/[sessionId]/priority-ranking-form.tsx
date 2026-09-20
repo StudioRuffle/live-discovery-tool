@@ -2,8 +2,16 @@
 
 import { useRef, useState } from "react";
 import { createPriorityRankingExercise } from "../../actions";
+import { IntroTextField } from "./intro-text-field";
+import type { PhaseId } from "@/lib/types";
 
-export function PriorityRankingForm({ sessionId }: { sessionId: string }) {
+export function PriorityRankingForm({
+  discoveryId,
+  phase,
+}: {
+  discoveryId: string;
+  phase: PhaseId;
+}) {
   const nextId = useRef(1);
   const [rows, setRows] = useState([0]);
 
@@ -17,9 +25,10 @@ export function PriorityRankingForm({ sessionId }: { sessionId: string }) {
 
   return (
     <form action={createPriorityRankingExercise} className="flex flex-col gap-3">
-      <input type="hidden" name="session_id" value={sessionId} />
-      <p className="text-sm font-semibold text-ink/70">Priority Ranking</p>
-      <p className="text-sm text-ink/50">
+      <input type="hidden" name="discovery_id" value={discoveryId} />
+      <input type="hidden" name="phase" value={phase} />
+      <p className="text-sm font-semibold text-white/70">Priority Ranking</p>
+      <p className="text-sm text-white/50">
         Attendees reorder the list with up/down arrows, most important first.
       </p>
 
@@ -30,14 +39,14 @@ export function PriorityRankingForm({ sessionId }: { sessionId: string }) {
             name="item_label"
             placeholder="Item to rank"
             required
-            className="min-w-0 flex-1 rounded border border-ink/15 px-3 py-2"
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
           />
           <button
             type="button"
             onClick={() => removeRow(row)}
             disabled={rows.length === 1}
             aria-label="Remove item"
-            className="shrink-0 rounded px-2 py-2 text-ink/40 hover:text-brand disabled:pointer-events-none disabled:opacity-20"
+            className="shrink-0 rounded px-2 py-2 text-white/40 hover:text-brand disabled:pointer-events-none disabled:opacity-20"
           >
             ✕
           </button>
@@ -51,9 +60,11 @@ export function PriorityRankingForm({ sessionId }: { sessionId: string }) {
         + Add another item
       </button>
 
+      <IntroTextField />
+
       <button
         type="submit"
-        className="mt-2 self-start rounded bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
+        className="mt-2 self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
       >
         Add exercise
       </button>

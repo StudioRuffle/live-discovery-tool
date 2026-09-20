@@ -78,6 +78,7 @@ export function VisualReactionPanel({
               className="h-40 w-40 flex-shrink-0 rounded object-cover"
             />
             <div className="flex flex-1 flex-col gap-2">
+              {img.label && <p className="text-sm text-white/60">{img.label}</p>}
               <div className="flex h-10 w-full overflow-hidden rounded-lg bg-ink-light text-lg font-semibold">
                 <div
                   className="flex items-center justify-end bg-green-500 pr-3 transition-all duration-500"

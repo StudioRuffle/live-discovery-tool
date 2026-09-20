@@ -13,6 +13,29 @@ what the unique constraint `(exercise_id, attendee_id, item_key)` is built
 on. Get the key name wrong and duplicate-submission protection silently
 stops working for that exercise type.
 
+Every exercise (any of the 13 kinds, including `question`) has an
+`exercises.phase` column (plain nullable `text`, added in
+`0005_exercise_phase.sql`) tagging it into one of the 4 fixed discovery
+phases — see `PhaseId`/`PHASES` in `lib/types.ts`/`lib/phases.ts`. It's a
+real column, not part of `config`, since it's structural placement like
+`position` rather than exercise setup. The legacy `questionnaire` type
+(see below) is the one exception — it leaves `phase` `null` and instead
+tags phase per-question via `config.questions[].phase`.
+
+Every exercise belongs to one `discoveries` row via `exercises.discovery_id`
+(added in `0009_discoveries.sql`). A discovery is a named, self-contained
+item list within a session, fixed to one delivery mode (`'async'` or
+`'live'`) at creation — this is what the single attendee-facing route,
+`/discovery/[discoveryId]`, uses to decide its copy and whether it gates on
+`session.status`. A session can hold several discoveries (e.g. one sent
+out remotely to one group, another run live in the room with a different
+one) instead of a single fixed async bucket and a single fixed live
+bucket. `exercises.delivery` still exists as a column (not-null, default
+`'live'`, added in `0008_unify_items.sql` back when delivery was a
+per-item concept) and is still populated — denormalized from the parent
+discovery at creation time — but nothing at the app layer reads it
+anymore; the discovery it belongs to is the source of truth.
+
 ## `values_tension` / `word_choice`
 
 Same shape for both — only the copy differs (value-pair vs. single
@@ -112,20 +135,193 @@ Borda count: within one respondent's ranking of `n` items, the item at
 index `i` earns `n - i` points, summed across respondents (see
 `/api/facilitator/priority-ranking-results/[exerciseId]`).
 
-## `questionnaire`
+## `point_allocation`
 
-Pre-session intake, not a live in-room exercise - see
-`isPreSessionType()` in `lib/types.ts`. Answered via its own public
-`/questionnaire/[sessionId]` link instead of `/join/[sessionId]`'s
-sequential exercise queue, any time before the session (no reveal-state
-gating; the facilitator reads responses whenever they like).
+**config**
+```json
+{ "items": [{ "id": "i1", "label": "Grow attendance" }], "totalPoints": 100 }
+```
+
+**payload** (one row per attendee for the whole exercise — item_key `''`)
+```json
+{ "allocations": [{ "itemId": "i1", "points": 40 }] }
+```
+Results sum points per item across respondents (see
+`/api/facilitator/point-allocation-results/[exerciseId]`).
+
+## `attendee_references`
+
+**config**: `{ "maxReferences": 3 }` — the only facilitator setup; everything
+else is supplied by the attendee.
+
+**payload** (one row per attendee for the whole exercise — item_key `''`).
+The one exercise type where attendees write to Storage, not just
+`responses` — uploads go straight from the browser to the new
+`attendee-references` bucket (public, anon-insert-only policy,
+`0010_new_exercise_types.sql`), same `url`/`path` split as `ImageItem`.
+```json
+{
+  "references": [
+    { "url": "https://.../image.jpg", "path": "exerciseId/attendeeId/uuid.jpg", "why": "Confident use of type" }
+  ]
+}
+```
+Deleting this exercise (or its discovery) sweeps the `attendee-references`
+bucket for paths found in `responses.payload`, not `exercises.config` —
+the one cleanup path that reads from responses instead of config.
+
+## `moodboard_sort` / `dos_and_donts`
+
+Same shape for both (`isGallerySortType`) — only the default bucket
+labels differ (Yes/No/Maybe vs. Never-us/Core-to-us, both
+facilitator-editable). Images live in the `visual-reaction` bucket, same
+as `visual_reaction`.
 
 **config**
 ```json
 {
-  "questions": [{ "id": "q1", "text": "What does success look like for this project?" }]
+  "images": [{ "id": "img1", "url": "https://.../image.jpg", "path": "exerciseId/uuid.jpg", "order": 0 }],
+  "buckets": [{ "id": "b1", "label": "Yes" }, { "id": "b2", "label": "No" }, { "id": "b3", "label": "Maybe" }]
 }
 ```
+
+**payload** (one row per attendee per image — item_key from `imageId`)
+```json
+{ "imageId": "img1", "bucketId": "b1" }
+```
+
+## `colour_reaction`
+
+**config**
+```json
+{ "swatches": [{ "id": "s1", "hex": "#FF2252", "label": "Brand coral" }] }
+```
+
+**payload** (one row per attendee for the whole exercise — item_key `''`)
+```json
+{ "right": ["s1"], "wrong": ["s2"] }
+```
+Swatch ids that felt right vs. wrong for the brand.
+
+## `word_to_image_bridge` / `typography_pairing`
+
+Same shape for both (`isGalleryChoiceType`) — `prompt` is the bridge word
+for `word_to_image_bridge`; `typography_pairing` leaves it unset. Images
+live in the `visual-reaction` bucket.
+
+**config**
+```json
+{
+  "images": [{ "id": "img1", "url": "https://.../image.jpg", "path": "exerciseId/uuid.jpg", "order": 0 }],
+  "prompt": "Bold"
+}
+```
+
+**payload** (one row per attendee for the whole exercise — item_key `''` —
+a single favourite pick, not a per-image reaction)
+```json
+{ "imageId": "img1", "note": "optional short text" }
+```
+
+## `journey_stage_reaction`
+
+Same up/down+note mechanic as `visual_reaction`, over text-only stage
+cards instead of images.
+
+**config**
+```json
+{ "stages": [{ "id": "st1", "label": "Pre-event comms" }] }
+```
+
+**payload** (one row per attendee per stage). Uses the generic `itemId`
+key, not `imageId` — a stage isn't an image — which is why
+`responses.item_key`'s generated column was broadened in
+`0010_new_exercise_types.sql` to also coalesce `itemId`.
+```json
+{ "itemId": "st1", "reaction": "up", "note": "optional short text" }
+```
+
+## `competitive_rating_matrix`
+
+**config**
+```json
+{
+  "competitors": [{ "id": "c1", "name": "Us" }, { "id": "c2", "name": "Competitor A" }],
+  "traits": [{ "id": "t1", "label": "Innovation" }]
+}
+```
+
+**payload** (one row per attendee for the whole exercise — item_key `''`)
+```json
+{ "ratings": [{ "competitorId": "c1", "traitId": "t1", "value": 4 }] }
+```
+Live-call-only tool (see `LIVE_DISCOVERY_TEMPLATE` in
+`lib/discovery-templates.ts`) — not part of the 25-item async template.
+
+## `question`
+
+One of 7 question kinds (`text`, `choice`, `scale`, `scales`, `ranking`,
+`fill`, `wordbank`), each its own top-level exercise row — see
+`QuestionItemConfig`/`QuestionItemResponsePayload` in `lib/types.ts` and
+`lib/question-logic.ts` for the per-kind completeness/serialization
+switches. Post-unification (`0008_unify_items.sql`) this replaced the old
+bundled `questionnaire` type's `config.questions[]` array: what used to be
+one array entry is now one exercise row, with its own `id`/`phase`/
+`delivery` like any other exercise, so a question can be sent async
+(the old questionnaire behavior) or live (asked mid-workshop) — either
+way it renders through the same `QuestionBody` component and writes
+through the same `responses` table as every other exercise type.
+
+**config** (fields used depend on `kind`; only `text`+`kind` are always present)
+```json
+{ "kind": "choice", "text": "Which best describes the ambition here?", "help": "optional helper text", "options": ["Category leader", "Fast follower"], "allowNote": true }
+```
+Other kinds' extra fields: `scale` → `scaleMin`/`scaleMax`/`minLabel`/
+`maxLabel`; `scales` → `rows: [{id, label}]`; `ranking` → `items: [{id,
+label}]`; `fill` → `template`/`count`/`blankWidth`; `wordbank` →
+`wordOptions`/`wordGroups`/`allowCustom`.
+
+**payload** (one row per attendee per question — `item_key` is `''`, same
+"one submission per attendee" pattern as `keep_cut`/`perceptual_map`/
+`priority_ranking`, since a question is never a multi-item choice)
+```json
+{ "kind": "choice", "text": "Category leader", "note": "optional short text" }
+```
+Every kind's payload always carries a `text` field — a human-readable
+summary of the answer regardless of kind (e.g. the selected option's
+label for `choice`, a rendered "3 / 5" for `scale`) — which is what every
+results view actually displays, so a facilitator-facing panel never needs
+to branch on `kind` to render an answer.
+
+Results are shown by respondent name (via `attendees.name`, joined in
+`/api/facilitator/question-results/[exerciseId]`) rather than kept
+anonymous, same as the legacy `questionnaire` type below — knowing who
+said what is the point of a question, unlike the anonymous-by-design
+exercise types.
+
+## `questionnaire` (legacy)
+
+Superseded by individual `question` rows (see above) as of
+`0008_unify_items.sql`. No longer created by the builder — this section
+only documents rows from before the unification that haven't yet been
+migrated. Still handled by
+`/facilitator/sessions/[sessionId]/exercises/[exerciseId]/page.tsx` and
+`/api/facilitator/questionnaire-results/[exerciseId]` so old data stays
+viewable, but the unified builder, the two attendee routes, and the
+Answers decks all only understand the 13 kinds above (including
+`question`) — a leftover `questionnaire` row will not appear in any of
+those until it's been exploded into `question` rows by the one-off data
+migration.
+
+**config**
+```json
+{
+  "questions": [{ "id": "q1", "text": "What does success look like for this project?", "phase": "north_star" }]
+}
+```
+`phase` (optional, one of the 4 `PhaseId`s) groups questions under a
+phase-intro interstitial on the fill-out page — see `buildPhaseSteps()` in
+`lib/phases.ts`. Questions with no `phase` get no intro screen.
 
 **payload** (one row per respondent for the whole exercise - all answers
 submitted together, so again no `pairId`/`imageId` and `item_key` is `''`)
@@ -136,8 +332,3 @@ submitted together, so again no `pairId`/`imageId` and `item_key` is `''`)
   ]
 }
 ```
-
-Unlike every other exercise type, results are shown by respondent name
-(via `attendees.name`, joined in
-`/api/facilitator/questionnaire-results/[exerciseId]`) rather than kept
-anonymous - the point of pre-session intake is knowing who said what.

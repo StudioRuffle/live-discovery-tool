@@ -1,20 +1,18 @@
 import { notFound } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  isPairExerciseType,
-  type PairExerciseConfig,
-  type PerceptualMapConfig,
-  type PriorityRankingConfig,
+  isGalleryChoiceType,
+  isGallerySortType,
+  type Exercise,
+  type GalleryChoiceConfig,
+  type GallerySortConfig,
   type QuestionnaireConfig,
   type VisualReactionConfig,
 } from "@/lib/types";
-import { ResultsPanel } from "./results-panel";
-import { KeepCutPanel } from "./keep-cut-panel";
 import { ImageManager } from "./image-manager";
 import { VisualReactionPanel } from "./visual-reaction-panel";
-import { PerceptualMapPanel } from "./perceptual-map-panel";
-import { PriorityRankingPanel } from "./priority-ranking-panel";
 import { QuestionnairePanel } from "./questionnaire-panel";
+import { ExercisePanelSwitch } from "../../exercise-panel-switch";
 
 export default async function ExerciseResultsPage({
   params,
@@ -35,9 +33,9 @@ export default async function ExerciseResultsPage({
   if (exercise.type === "visual_reaction") {
     const images = (exercise.config as VisualReactionConfig).images ?? [];
     return (
-      <main className="bg-grain relative min-h-screen bg-ink px-8 pb-8 pt-20 text-white">
-        <div className="mx-auto mb-8 max-w-5xl rounded-lg bg-white p-6 text-ink">
-          <h2 className="mb-3 font-semibold">
+      <main className="relative min-h-screen bg-ink px-8 pb-8 pt-20 text-white">
+        <div className="mx-auto mb-8 max-w-5xl rounded-2xl border border-line bg-white/[0.03] p-6">
+          <h2 className="mb-3 font-semibold text-white">
             Manage images — reorder or remove before the session starts
           </h2>
           <ImageManager exerciseId={exerciseId} images={images} />
@@ -47,34 +45,34 @@ export default async function ExerciseResultsPage({
     );
   }
 
+  // The 4 other gallery-based types (isGallerySortType/isGalleryChoiceType)
+  // share visual_reaction's config.images shape, so they get the same
+  // inline image manager here - the one place a facilitator can still add
+  // images if they didn't finish the two-step create flow inline.
+  if (isGallerySortType(exercise.type) || isGalleryChoiceType(exercise.type)) {
+    const images = (exercise.config as GallerySortConfig | GalleryChoiceConfig).images ?? [];
+    return (
+      <main className="relative min-h-screen bg-ink px-8 pb-8 pt-20 text-white">
+        <div className="mx-auto mb-8 max-w-5xl rounded-2xl border border-line bg-white/[0.03] p-6">
+          <h2 className="mb-3 font-semibold text-white">
+            Manage images — reorder or remove before the session starts
+          </h2>
+          <ImageManager exerciseId={exerciseId} images={images} />
+        </div>
+        <ExercisePanelSwitch exercise={exercise as Exercise} />
+      </main>
+    );
+  }
+
   return (
-    <main className="bg-grain relative min-h-screen bg-ink px-8 pb-8 pt-20 text-white">
-      {isPairExerciseType(exercise.type) ? (
-        <ResultsPanel
-          exerciseId={exerciseId}
-          pairs={(exercise.config as PairExerciseConfig).pairs ?? []}
-        />
-      ) : exercise.type === "keep_cut" ? (
-        <KeepCutPanel exerciseId={exerciseId} />
-      ) : exercise.type === "perceptual_map" ? (
-        <PerceptualMapPanel
-          exerciseId={exerciseId}
-          config={exercise.config as PerceptualMapConfig}
-        />
-      ) : exercise.type === "priority_ranking" ? (
-        <PriorityRankingPanel
-          exerciseId={exerciseId}
-          config={exercise.config as PriorityRankingConfig}
-        />
-      ) : exercise.type === "questionnaire" ? (
+    <main className="relative min-h-screen bg-ink px-8 pb-8 pt-20 text-white">
+      {exercise.type === "questionnaire" ? (
         <QuestionnairePanel
           exerciseId={exerciseId}
           config={exercise.config as QuestionnaireConfig}
         />
       ) : (
-        <p className="text-white/50">
-          Results view for &quot;{exercise.type}&quot; isn&apos;t built yet.
-        </p>
+        <ExercisePanelSwitch exercise={exercise as Exercise} />
       )}
     </main>
   );

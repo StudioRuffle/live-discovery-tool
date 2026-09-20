@@ -12,6 +12,8 @@
   --color-brand-dark: #e01646; /* hover/active shade of brand */
   --color-ink: #3f0315; /* dark maroon - body text, dark surfaces */
   --color-ink-light: #6b1930; /* lighter maroon tint - borders/secondary on dark */
+  --color-panel: #53051c; /* card/panel fill on dark screens - distinct from the page's --color-ink, per Figma (the "backdrop panel" every client-facing screen's content sits inside) */
+  --color-line: #6d2d3b; /* default neutral border/hairline-rule color on dark surfaces (buttons, inputs, panels) - measured from Figma, not an opacity-based white. Named "line" not "border" so the generated utility reads as `border-line` rather than the awkward `border-border`. */
   --color-cream: #fdf5f2; /* warm off-white accent - secondary bar fill on DARK screens only, not page backgrounds */
   --font-sans: var(--font-inter);
   --font-display: var(--font-raghero); /* headings/logo - use the `font-display` utility */
@@ -22,6 +24,15 @@ body {
   color: var(--color-ink);
   font-weight: 300; /* the light weight studioruffle.com uses for body copy */
 }
+
+/*
+ * Corner-rounding convention for the dark-theme redesign (2026-09):
+ * `rounded-xl` for controls (inputs, buttons, chips, pill tabs), `rounded-2xl`
+ * / `rounded-3xl` for larger card/panel surfaces. Replaces the old flatter
+ * `rounded`/`rounded-sm` used across the pre-redesign light-theme backend -
+ * new dark-themed surfaces should use this scale rather than reintroducing
+ * the old tighter radii.
+ */
 
 /* Subtle grain texture for brand surfaces (dark result screens etc.) -
  * echoes the noise texture on studioruffle.com's hero. Kept deliberately

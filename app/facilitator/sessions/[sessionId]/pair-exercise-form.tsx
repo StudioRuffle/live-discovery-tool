@@ -2,19 +2,22 @@
 
 import { useRef, useState } from "react";
 import { createPairExercise } from "../../actions";
-import type { ExerciseType } from "@/lib/types";
+import { IntroTextField } from "./intro-text-field";
+import type { ExerciseType, PhaseId } from "@/lib/types";
 
 // One shared form for every forced-choice-pair exercise type - only the
-// type and placeholder copy differ per instance (see session page).
+// type and placeholder copy differ per instance (see session-builder.tsx).
 export function PairExerciseForm({
-  sessionId,
+  discoveryId,
   type,
+  phase,
   title,
   leftPlaceholder,
   rightPlaceholder,
 }: {
-  sessionId: string;
+  discoveryId: string;
   type: ExerciseType;
+  phase: PhaseId;
   title: string;
   leftPlaceholder: string;
   rightPlaceholder: string;
@@ -32,9 +35,10 @@ export function PairExerciseForm({
 
   return (
     <form action={createPairExercise} className="flex flex-col gap-3">
-      <input type="hidden" name="session_id" value={sessionId} />
+      <input type="hidden" name="discovery_id" value={discoveryId} />
       <input type="hidden" name="type" value={type} />
-      <p className="text-sm font-semibold text-ink/70">{title}</p>
+      <input type="hidden" name="phase" value={phase} />
+      <p className="text-sm font-semibold text-white/70">{title}</p>
 
       {rows.map((row) => (
         <div key={row} className="flex items-center gap-2">
@@ -43,22 +47,22 @@ export function PairExerciseForm({
             name="pair_left"
             placeholder={leftPlaceholder}
             required
-            className="min-w-0 flex-1 rounded border border-ink/15 px-3 py-2"
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
           />
-          <span className="text-ink/30">vs</span>
+          <span className="text-white/30">vs</span>
           <input
             type="text"
             name="pair_right"
             placeholder={rightPlaceholder}
             required
-            className="min-w-0 flex-1 rounded border border-ink/15 px-3 py-2"
+            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
           />
           <button
             type="button"
             onClick={() => removeRow(row)}
             disabled={rows.length === 1}
             aria-label="Remove pair"
-            className="shrink-0 rounded px-2 py-2 text-ink/40 hover:text-brand disabled:pointer-events-none disabled:opacity-20"
+            className="shrink-0 rounded px-2 py-2 text-white/40 hover:text-brand disabled:pointer-events-none disabled:opacity-20"
           >
             ✕
           </button>
@@ -73,9 +77,11 @@ export function PairExerciseForm({
         + Add another pair
       </button>
 
+      <IntroTextField />
+
       <button
         type="submit"
-        className="mt-2 self-start rounded bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
+        className="mt-2 self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
       >
         Add exercise
       </button>

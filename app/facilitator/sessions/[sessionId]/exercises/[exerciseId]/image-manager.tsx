@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import {
   removeImage,
   reorderImage,
+  updateImageLabel,
   uploadImages,
 } from "@/app/facilitator/actions";
 import { resizeImageForUpload } from "@/lib/resize-image";
@@ -83,6 +84,14 @@ export function ImageManager({
     }
   }
 
+  async function handleLabelBlur(imageId: string, value: string) {
+    const formData = new FormData();
+    formData.set("exercise_id", exerciseId);
+    formData.set("image_id", imageId);
+    formData.set("label", value);
+    await updateImageLabel(formData);
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div
@@ -97,8 +106,8 @@ export function ImageManager({
           handleFiles(e.dataTransfer.files);
         }}
         onClick={() => fileInputRef.current?.click()}
-        className={`cursor-pointer rounded-lg border-2 border-dashed p-8 text-center ${
-          dragOver ? "border-brand bg-brand/5" : "border-ink/20"
+        className={`cursor-pointer rounded-xl border-2 border-dashed p-8 text-center transition ${
+          dragOver ? "border-brand bg-brand/5" : "border-line"
         }`}
       >
         <input
@@ -109,28 +118,36 @@ export function ImageManager({
           onChange={(e) => handleFiles(e.target.files)}
           className="hidden"
         />
-        <p className="text-sm text-ink/50">
+        <p className="text-sm text-white/60">
           {uploading ? "Uploading…" : "Drag images here, or click to choose files"}
         </p>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-400">{error}</p>}
 
       {sorted.length > 0 && (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {sorted.map((img, i) => (
-            <li key={img.id} className="flex flex-col gap-1 rounded border border-ink/15 p-2">
+            <li key={img.id} className="flex flex-col gap-1 rounded-xl border border-line p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={img.url}
                 alt=""
-                className="aspect-square w-full rounded object-cover"
+                className="aspect-square w-full rounded-lg object-cover"
+              />
+              <input
+                type="text"
+                defaultValue={img.label ?? ""}
+                placeholder="Caption (optional)"
+                maxLength={140}
+                onBlur={(e) => handleLabelBlur(img.id, e.target.value)}
+                className="w-full rounded-lg border border-line bg-white/[0.04] px-2 py-1 text-xs text-white placeholder:text-white/35 outline-none focus:border-brand"
               />
               <div className="flex items-center justify-between text-xs">
                 <button
                   type="button"
                   disabled={i === 0 || busyImageId === img.id}
                   onClick={() => handleReorder(img.id, -1)}
-                  className="disabled:opacity-30"
+                  className="text-white/60 hover:text-brand disabled:opacity-30"
                 >
                   ←
                 </button>
@@ -138,7 +155,7 @@ export function ImageManager({
                   type="button"
                   disabled={busyImageId === img.id}
                   onClick={() => handleRemove(img.id)}
-                  className="text-red-600 disabled:opacity-30"
+                  className="text-red-400 hover:text-red-300 disabled:opacity-30"
                 >
                   Remove
                 </button>
@@ -146,7 +163,7 @@ export function ImageManager({
                   type="button"
                   disabled={i === sorted.length - 1 || busyImageId === img.id}
                   onClick={() => handleReorder(img.id, 1)}
-                  className="disabled:opacity-30"
+                  className="text-white/60 hover:text-brand disabled:opacity-30"
                 >
                   →
                 </button>

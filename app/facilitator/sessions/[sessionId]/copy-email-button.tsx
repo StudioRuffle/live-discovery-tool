@@ -23,7 +23,13 @@ export function CopyEmailButton({
   const [copied, setCopied] = useState(false);
 
   async function handleCopy() {
-    const imageUrl = `${SITE_URL}/email-image/${kind}`;
+    // Email clients (Gmail's image proxy in particular) cache a remote
+    // image by URL, often for a long time, ignoring our own cache headers -
+    // a facilitator re-copying this link after the image design changes
+    // would otherwise keep showing whatever got cached the first time
+    // anyone pasted it. A cache-busting query param makes every copy a URL
+    // the proxy has never seen, forcing a fresh fetch.
+    const imageUrl = `${SITE_URL}/email-image/${kind}?v=${Date.now()}`;
     const html = `
       <a href="${url}" style="text-decoration:none;">
         <img src="${imageUrl}" alt="${alt}" width="600" style="display:block;border:0;border-radius:12px;max-width:100%;height:auto;" />

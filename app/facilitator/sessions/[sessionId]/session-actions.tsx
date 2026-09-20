@@ -84,13 +84,13 @@ export function SessionActions({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-ink/15 p-6">
-      <div className="flex flex-wrap gap-2">
+    <div className="flex flex-col items-end gap-3">
+      <div className="flex flex-wrap justify-end gap-2">
         {status === "open" && (
           <button
             onClick={handleClose}
             disabled={closing}
-            className="rounded border border-ink/20 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50"
+            className="rounded-xl border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-white/40 disabled:opacity-50"
           >
             {closing ? "Closing…" : "Close session"}
           </button>
@@ -98,31 +98,31 @@ export function SessionActions({
         <button
           onClick={handleReset}
           disabled={resetting}
-          className="rounded border border-red-300 px-4 py-2 text-sm font-semibold text-red-600 disabled:opacity-50"
+          className="rounded-xl border border-red-400/60 px-3 py-1.5 text-xs font-semibold text-red-300 transition hover:border-red-400 disabled:opacity-50"
         >
           {resetting ? "Resetting…" : "Reset responses"}
         </button>
         <button
           onClick={() => setShowDuplicateForm((v) => !v)}
-          className="rounded border border-ink/20 px-4 py-2 text-sm font-semibold text-ink"
+          className="rounded-xl border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-white/40"
         >
           Duplicate session
         </button>
       </div>
 
       {showDuplicateForm && (
-        <form onSubmit={handleDuplicate} className="flex flex-col gap-2 sm:flex-row">
+        <form onSubmit={handleDuplicate} className="flex w-full max-w-sm flex-col gap-2">
           <input
             type="text"
             value={duplicateName}
             onChange={(e) => setDuplicateName(e.target.value)}
             required
-            className="flex-1 rounded border border-ink/15 px-3 py-2"
+            className="rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
           />
           <select
             value={duplicateClientId}
             onChange={(e) => setDuplicateClientId(e.target.value)}
-            className="rounded border border-ink/15 px-3 py-2"
+            className="rounded-xl border border-white/15 bg-ink px-3 py-2 text-sm text-white outline-none focus:border-brand"
           >
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
@@ -133,7 +133,7 @@ export function SessionActions({
           <button
             type="submit"
             disabled={duplicating}
-            className="rounded bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark disabled:opacity-50"
+            className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
           >
             {duplicating ? "Duplicating…" : "Create copy"}
           </button>

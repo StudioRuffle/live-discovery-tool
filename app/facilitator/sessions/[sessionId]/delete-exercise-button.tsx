@@ -40,7 +40,7 @@ export function DeleteExerciseButton({
       onClick={handleDelete}
       disabled={deleting}
       aria-label="Remove exercise"
-      className="text-sm text-ink/40 hover:text-red-600 disabled:pointer-events-none disabled:opacity-40"
+      className="text-sm text-white/40 hover:text-red-400 disabled:pointer-events-none disabled:opacity-40"
     >
       {deleting ? "Removing…" : "Remove"}
     </button>
