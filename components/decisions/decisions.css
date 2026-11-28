@@ -379,7 +379,7 @@
 
 /* Decisions */
 .dx-decision {
-  padding: clamp(24px, 2.4cqw, 32px) 0 clamp(52px, 5cqw, 72px);
+  padding: clamp(24px, 2.4cqw, 32px) 0 clamp(28px, 2.9cqw, 42px);
   border-top: 1px solid var(--dx-line);
 }
 .dx-js:not(.dx-edit) .dx-decision {
