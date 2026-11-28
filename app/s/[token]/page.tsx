@@ -103,7 +103,7 @@ export default async function SharedStrategy({ params, searchParams }: { params:
       })),
       never: overview?.never ?? [],
     };
-    return <DecisionsView data={view} look={look} />;
+    return <DecisionsView data={view} look={look} nav />;
   }
 
   const { css: themeStyles, links: fontLinks } = themeCss(data.theme, (slot) => `/s/${token}/font/${slot}`);

@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
+import { DecisionsNav, type ReadMode } from "./decisions-nav";
 import "./decisions.css";
+
+// Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
+const ReadContext = createContext<ReadMode>("skim");
 
 // The brand strategy page: a headline, a map of the four phases, then each
 // phase with its decisions. One component serves the client's private link
@@ -54,10 +58,11 @@ const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built 
 // client-facing discovery tool's colours: maroon ground with the grain glow, frosted maroon panels, coral titles.
 export type Look = "plain" | "discovery";
 
-export function DecisionsView({ data, editor, look = "plain" }: { data: ViewData; editor?: EditorApi; look?: Look }) {
+export function DecisionsView({ data, editor, look = "plain", nav = false }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean }) {
   const root = useRef<HTMLDivElement>(null);
   const editing = Boolean(editor);
   const disco = look === "discovery" && !editing;
+  const [mode, setMode] = useState<ReadMode>("skim");
 
   // Mark the page as scripted, so the resting (no-JS) state is the finished
   // page, and fade decisions that are away from the middle of the screen.
@@ -78,8 +83,20 @@ export function DecisionsView({ data, editor, look = "plain" }: { data: ViewData
   }, [editing, data.phases]);
 
   return (
-    <div ref={root} className={`dx${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}`}>
-      <div className="dx-top">
+    <ReadContext.Provider value={mode}>
+    <div ref={root} className={`dx${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}${nav && !editing ? " dx-has-nav" : ""}`}>
+      {nav && !editing && (
+        <DecisionsNav
+          chapters={data.phases
+            .filter((p) => p.decisions.some((d) => d.content && !d.content.excluded && d.content.call))
+            .map((p) => ({ id: p.id, order: p.order, label: p.name }))}
+          branded={disco}
+          title={data.brand}
+          mode={mode}
+          onMode={setMode}
+        />
+      )}
+      <div className="dx-top" id="top">
       {disco && (
         <div className="dx-glows" aria-hidden="true">
           <div className="dx-glow-t" />
@@ -180,6 +197,7 @@ export function DecisionsView({ data, editor, look = "plain" }: { data: ViewData
         </section>
       )}
     </div>
+    </ReadContext.Provider>
   );
 }
 
@@ -376,12 +394,19 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
 
 // A Rule or Proof row that opens smoothly under its decision.
 function Disclosure({ label, children, forceOpen }: { label: string; children: React.ReactNode; forceOpen?: boolean }) {
-  const [open, setOpen] = useState(false);
+  const mode = useContext(ReadContext);
+  // "flipped" is whether this row differs from what the reading mode says; it resets whenever the mode changes.
+  const [flipped, setFlipped] = useState(false);
+  const [seenMode, setSeenMode] = useState(mode);
+  if (seenMode !== mode) {
+    setSeenMode(mode);
+    setFlipped(false);
+  }
   const id = useId();
-  const isOpen = forceOpen || open;
+  const isOpen = forceOpen || (mode === "read") !== flipped;
   return (
     <div className="dx-disc" data-open={isOpen}>
-      <button type="button" className="dx-disc-btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen((o) => !o)} disabled={forceOpen}>
+      <button type="button" className="dx-disc-btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setFlipped((f) => !f)} disabled={forceOpen}>
         <span>{label}</span>
         <span className="dx-disc-icon" aria-hidden="true" />
       </button>

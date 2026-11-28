@@ -963,6 +963,279 @@
   animation-name: dx-flash-final-disco;
 }
 
+/* ------------------------------------------------------------------------
+   The menu bar across the top of the client's page (as on the earlier strategy
+   site): the mark, a link to each phase, Skim / Read, and the PDF download.
+   ------------------------------------------------------------------------ */
+.dx > .dx-nav {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(0, 0, 0, 0.72);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--dx-line);
+}
+.dx-nav-in {
+  max-width: var(--dx-wide);
+  min-height: 56px;
+  margin: 0 auto;
+  padding: 8px var(--dx-gutter);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.dx-nav-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: #fff;
+  text-decoration: none;
+}
+.dx-nav-logo {
+  display: block;
+  width: auto;
+  height: 24px;
+  color: var(--dx-coral, #ff2252);
+}
+.dx-nav-title {
+  font-family: var(--font-raghero), var(--font-inter), Inter, sans-serif;
+  font-size: 19px;
+  font-weight: 400;
+}
+.dx-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.dx-nav-link {
+  display: block;
+  padding: 6px 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.6);
+  text-decoration: none;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.dx-nav-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+.dx-nav-link[aria-current="true"] {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+.dx-nav-num {
+  color: rgba(255, 255, 255, 0.5);
+}
+.dx-nav-actions {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 8px;
+}
+.dx-mode {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--dx-line);
+  border-radius: 12px;
+}
+.dx-mode-btn {
+  padding: 4px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: rgba(255, 255, 255, 0.6);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+.dx-mode-btn:hover {
+  color: #fff;
+}
+.dx-mode-btn[aria-pressed="true"] {
+  background: #fff;
+  color: #000;
+}
+.dx-pdf {
+  flex: none;
+  padding: 6px 16px;
+  border: 1px solid var(--dx-line);
+  border-radius: 12px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+.dx-pdf:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.dx-nav a:focus-visible,
+.dx-nav button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.dx-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  pointer-events: none;
+}
+.dx-progress-bar {
+  height: 100%;
+  background: #fff;
+  transform-origin: left center;
+  transform: scaleX(0);
+}
+/* Phone menu */
+.dx-burger {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--dx-line);
+  border-radius: 12px;
+  background: none;
+  color: #fff;
+  cursor: pointer;
+}
+.dx-burger-icon {
+  position: relative;
+  display: block;
+  width: 20px;
+  height: 12px;
+}
+.dx-burger-icon::before,
+.dx-burger-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 20px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transition: top 0.3s var(--dx-ease), transform 0.3s var(--dx-ease);
+}
+.dx-burger-icon::before {
+  top: 0;
+}
+.dx-burger-icon::after {
+  top: 10px;
+}
+.dx-burger-icon[data-open="true"]::before {
+  top: 5px;
+  transform: rotate(45deg);
+}
+.dx-burger-icon[data-open="true"]::after {
+  top: 5px;
+  transform: rotate(-45deg);
+}
+.dx-menu-scrim {
+  position: fixed;
+  inset: 56px 0 0;
+  z-index: -1;
+  border: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+.dx-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  padding: 8px var(--dx-gutter) 22px;
+  background: #000;
+  border-bottom: 1px solid var(--dx-line);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.5);
+  animation: dx-rise 0.35s var(--dx-ease) backwards;
+}
+.dx-menu ul {
+  display: grid;
+}
+.dx-menu-link {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--dx-line);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 22px;
+  text-decoration: none;
+}
+.dx-menu-link[aria-current="true"] {
+  color: #fff;
+}
+.dx-menu-link .dx-nav-num {
+  font-size: 26px;
+}
+.dx-menu-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 14px;
+}
+.dx-pdf-wide {
+  width: 100%;
+  margin-top: 14px;
+  padding: 10px 16px;
+}
+@container (max-width: 860px) {
+  .dx-nav-links,
+  .dx-nav-actions {
+    display: none;
+  }
+  .dx-burger {
+    display: grid;
+  }
+}
+/* Sections land just under the bar */
+.dx-has-nav .dx-top,
+.dx-has-nav .dx-phase,
+.dx-has-nav .dx-never {
+  scroll-margin-top: 56px;
+}
+.dx-has-nav .dx-glows {
+  top: -56px; /* the glow reaches the top of the page, behind the bar */
+}
+.dx-has-nav .dx-side {
+  top: 136px;
+}
+
+/* The red look */
+.dx-disco > .dx-nav {
+  position: sticky;
+  z-index: 40;
+  background: rgba(63, 3, 21, 0.7);
+}
+.dx-disco .dx-nav-num {
+  color: var(--dx-coral);
+}
+.dx-disco .dx-mode-btn[aria-pressed="true"] {
+  background: var(--dx-coral);
+  color: var(--dx-maroon);
+}
+.dx-disco .dx-progress-bar {
+  background: var(--dx-coral);
+}
+.dx-disco .dx-menu {
+  background: var(--dx-maroon);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dx-rise {
     animation: none;
@@ -988,20 +1261,83 @@
   }
 }
 
+/* The PDF: the browser's print dialog ("Save as PDF"). Pages are portrait and wide enough for
+   the desktop layout, with a cover (the opening and the map), one page per phase and one for
+   Never do. Every Rule and Proof is open, and the colours print as they appear. */
 @media print {
-  .dx {
+  @page {
+    size: 1240px 1754px;
+    margin: 0;
+  }
+  html,
+  body {
     background: #000;
+  }
+  .dx {
+    min-height: 0;
+    padding-bottom: 0;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  .dx-disco,
+  .dx-disco html,
+  html:has(.dx-disco),
+  html:has(.dx-disco) body {
+    background: #3f0315;
+  }
+  .dx-nav {
+    display: none;
+  }
+  .dx-top {
+    min-height: 1754px;
+    break-after: page;
+  }
+  .dx-phase {
+    min-height: 1754px;
+    margin-top: 0;
+    padding-top: 90px;
+    border-top: 0;
+    break-before: page;
+  }
+  /* Never do follows the last phase on the same page when it fits */
+  .dx-never {
+    margin-top: 40px;
+    break-inside: avoid;
+  }
   .dx-side {
     position: static;
+  }
+  .dx-decision {
+    break-inside: avoid;
   }
   .dx-disc-body {
     grid-template-rows: 1fr;
     opacity: 1;
   }
+  .dx-disc-text {
+    transform: none;
+  }
   .dx-js:not(.dx-edit) .dx-decision[data-active="false"] {
     opacity: 1;
+  }
+  /* The map prints finished, wherever it had got to */
+  .dx-flow:not(.dx-in) .dx-box,
+  .dx-flow:not(.dx-in) .dx-plus,
+  .dx-flow:not(.dx-in) .dx-arrow,
+  .dx-flow:not(.dx-in) .dx-join-line,
+  .dx-flow:not(.dx-in) .dx-v,
+  .dx-flow:not(.dx-in) .dx-hl,
+  .dx-flow:not(.dx-in) .dx-hr {
+    opacity: 1;
+    transform: none;
+    scale: 1;
+  }
+  .dx-in .dx-box,
+  .dx-rise,
+  .dx-emoji {
+    animation: none;
+  }
+  .dx-box-go {
+    display: none;
   }
 }
