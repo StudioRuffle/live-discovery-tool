@@ -86,7 +86,7 @@ export function DecisionsView({ data, editor }: { data: ViewData; editor?: Edito
         </p>
       </header>
 
-      <Flow data={data} editing={editing} editor={editor} />
+      <Flow data={data} editing={editing} editor={editor} linked={new Set(data.phases.filter((p) => p.decisions.some((d) => d.content && !d.content.excluded && d.content.call)).map((p) => p.id))} />
 
       {data.phases.map((phase) => {
         const shown = editing ? phase.decisions : phase.decisions.filter((d) => d.content && !d.content.excluded && d.content.call);
@@ -162,7 +162,7 @@ export function DecisionsView({ data, editor }: { data: ViewData; editor?: Edito
 
 // --- the map of the four phases ------------------------------------------
 
-function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; editor?: EditorApi }) {
+function Flow({ data, editing, editor, linked }: { data: ViewData; editing: boolean; editor?: EditorApi; linked: ReadonlySet<PhaseId> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState(false);
 
@@ -186,15 +186,42 @@ function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; edi
   // The build order: 1, +, 2, +, 3, the stems, the bar, then 4 (delays in seconds).
   const at = (s: number) => ({ "--d": `${s}s` }) as React.CSSProperties;
   const boxAt = [0, 0.85, 1.7];
-  const box = (p: ViewPhase, i: number) => (
-    <div className="dx-box" style={at(boxAt[i])}>
-      <h2 className="dx-display dx-box-title">
-        <span>{p.order}.</span>
-        <span>{p.name}</span>
-      </h2>
-      <Field value={p.summary} editable={editing} onChange={(v) => editor?.onSummary(p.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
-    </div>
-  );
+
+  // On the client page each box is a link that glides down to its own section.
+  const goTo = (e: React.MouseEvent, id: string) => {
+    const target = document.getElementById(id);
+    if (!target) return;
+    e.preventDefault();
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
+    history.replaceState(null, "", `#${id}`);
+  };
+  const shell = (p: ViewPhase, className: string, style: React.CSSProperties, children: React.ReactNode) =>
+    editing || !linked.has(p.id) ? (
+      <div className={className} style={style}>
+        {children}
+      </div>
+    ) : (
+      <a href={`#${p.id}`} className={`${className} dx-box-link`} style={style} aria-label={`${p.name}: go to this section`} onClick={(e) => goTo(e, p.id)}>
+        {children}
+        <svg className="dx-box-go" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <path d="M8 3v10M3.5 8.8L8 13.2l4.5-4.4" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
+    );
+  const box = (p: ViewPhase, i: number) =>
+    shell(
+      p,
+      "dx-box",
+      at(boxAt[i]),
+      <>
+        <h2 className="dx-display dx-box-title">
+          <span>{p.order}.</span>
+          <span>{p.name}</span>
+        </h2>
+        <Field value={p.summary} editable={editing} onChange={(v) => editor?.onSummary(p.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
+      </>
+    );
   const join = (i: number) => (
     <div className="dx-join" aria-hidden="true">
       <i className="dx-join-line" style={at(0.55 + i * 0.85)} />
@@ -223,15 +250,19 @@ function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; edi
           <path d="M4.8 6.4l2.7 2.9 2.7-2.9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
-      {d && (
-        <div className="dx-box dx-box4" style={at(4.25)}>
-          <h2 className="dx-display dx-box-title">
-            <span>{d.order}.</span>
-            <span>{d.name}</span>
-          </h2>
-          <Field value={d.summary} editable={editing} onChange={(v) => editor?.onSummary(d.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
-        </div>
-      )}
+      {d &&
+        shell(
+          d,
+          "dx-box dx-box4",
+          at(4.25),
+          <>
+            <h2 className="dx-display dx-box-title">
+              <span>{d.order}.</span>
+              <span>{d.name}</span>
+            </h2>
+            <Field value={d.summary} editable={editing} onChange={(v) => editor?.onSummary(d.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
+          </>
+        )}
     </div>
   );
 }
