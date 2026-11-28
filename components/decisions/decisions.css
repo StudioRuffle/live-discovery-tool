@@ -756,6 +756,185 @@
   }
 }
 
+/* ------------------------------------------------------------------------
+   The discovery look (?look=discovery): this same page, with the same sizes and
+   spacing, in the client-facing discovery tool's colours. These are the tool's
+   own values (app/globals.css), so it matches the Welcome screen exactly:
+   page #3F0315 with the grain glow at the top, frosted maroon panels, coral
+   Raghero titles, white body text at 70%.
+   ------------------------------------------------------------------------ */
+.dx-disco {
+  --dx-line: rgba(255, 255, 255, 0.13);
+  --dx-line-strong: rgba(255, 255, 255, 0.3);
+  --dx-coral: #ff2252; /* --color-brand */
+  --dx-maroon: #3f0315; /* --color-ink, the page */
+  --dx-body: rgba(255, 255, 255, 0.7);
+  position: relative;
+  isolation: isolate;
+  background: var(--dx-maroon);
+}
+/* Everything sits above the glows. */
+.dx-disco > :not(.dx-top) {
+  position: relative;
+  z-index: 1;
+}
+.dx-top {
+  position: relative;
+}
+.dx-disco .dx-top > .dx-hero,
+.dx-disco .dx-top > .dx-flow {
+  position: relative;
+  z-index: 1;
+}
+/* The grain glow: along the top, and the same image turned over at the foot of
+   the opening, just above the first divider (as in Design - Red2). It sits behind
+   the opening, adds no height and never moves anything. */
+.dx-glow-t,
+.dx-glow-b {
+  --dx-gw: min(100cqw, 2000px); /* the glow is never wider than 2000px */
+  position: absolute;
+  left: 50%;
+  width: var(--dx-gw);
+  height: calc(var(--dx-gw) * 0.462);
+  z-index: 0;
+  pointer-events: none;
+  /* The image is stretched a little taller than its own shape and the bright
+     edge trimmed, the same crop used in Design - Red2. */
+  background-image: url(/brand/hero-glow.webp);
+  background-repeat: no-repeat;
+  background-size: 100% calc(var(--dx-gw) * 0.553);
+}
+.dx-glow-t {
+  top: 0;
+  transform: translateX(-50%);
+  background-position: center calc(var(--dx-gw) * -0.061);
+}
+.dx-glow-b {
+  bottom: calc(-1 * clamp(64px, 7cqw, 100px));
+  transform: translateX(-50%) rotate(180deg);
+  background-position: center calc(var(--dx-gw) * -0.089);
+}
+
+/* Frosted panel: the tool's .panel-glass, word for word. */
+.dx-disco .dx-box,
+.dx-disco .dx-never-box {
+  background-color: rgb(83 5 28 / 0.34);
+  background-image: linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(0 0 0 / 0.1));
+  border: 1px solid rgb(255 255 255 / 0.13);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+  -webkit-backdrop-filter: blur(16px) saturate(1.35);
+  backdrop-filter: blur(16px) saturate(1.35);
+}
+@container (max-width: 639px) {
+  .dx-disco .dx-box,
+  .dx-disco .dx-never-box {
+    background-color: rgb(63 3 21 / 0.7);
+  }
+}
+
+/* The headline sits straight on the glow: white up to the colon, coral after it. */
+.dx-disco .dx-hl-accent {
+  color: var(--dx-coral);
+}
+.dx-disco .dx-headline {
+  position: relative;
+}
+.dx-arrow-emoji {
+  display: none;
+}
+.dx-disco .dx-arrow-emoji {
+  display: block;
+  position: absolute;
+  left: 0;
+  bottom: 17px;
+  width: clamp(44px, 5.5cqw, 82px);
+  height: auto;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  /* Chris's arrow, mirrored and turned as placed in Design - Red2 */
+  transform: translate(-50%, 50%) matrix(0.378, -0.926, -0.926, -0.378, 0, 0);
+}
+
+/* Colour of type. Titles are coral; supporting text is white at 70%. */
+.dx-disco .dx-box-title,
+.dx-disco .dx-phase-title,
+.dx-disco .dx-d-label {
+  color: var(--dx-coral);
+}
+.dx-disco .dx-eyebrow,
+.dx-disco .dx-box-text,
+.dx-disco .dx-phase-blurb,
+.dx-disco .dx-quote,
+.dx-disco .dx-never-reason {
+  color: var(--dx-body);
+}
+.dx-disco .dx-body {
+  color: rgba(255, 255, 255, 0.8);
+}
+/* The note under the headline is just text (no pill), at white 80%. */
+.dx-disco .dx-pill {
+  background: none;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+/* Lines, circles and marks. */
+.dx-disco .dx-plus {
+  border-color: var(--dx-coral);
+  background: var(--dx-maroon);
+}
+.dx-disco .dx-plus::before,
+.dx-disco .dx-plus::after,
+.dx-disco .dx-disc-icon::before,
+.dx-disco .dx-disc-icon::after {
+  background: var(--dx-coral);
+}
+.dx-disco .dx-arrow {
+  color: var(--dx-coral);
+  background: var(--dx-maroon);
+}
+.dx-disco .dx-box-go,
+.dx-disco .dx-never-icon {
+  color: var(--dx-coral);
+}
+.dx-disco .dx-disc-btn {
+  color: var(--dx-body);
+}
+
+/* Hover on the linked boxes, and the box flash while the map builds in. */
+.dx-disco a.dx-box:hover,
+.dx-disco a.dx-box:focus-visible {
+  border-color: rgba(255, 34, 82, 0.75);
+  background-color: rgb(83 5 28 / 0.55);
+}
+@keyframes dx-flash-disco {
+  0% {
+    border-color: rgba(255, 34, 82, 0.95);
+  }
+  100% {
+    border-color: rgb(255 255 255 / 0.13);
+  }
+}
+@keyframes dx-flash-final-disco {
+  0% {
+    border-color: rgba(255, 34, 82, 1);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 0 rgba(255, 34, 82, 0.5);
+  }
+  35% {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 44px 0 rgba(255, 34, 82, 0.3);
+  }
+  100% {
+    border-color: rgb(255 255 255 / 0.13);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16), 0 0 0 0 rgba(255, 34, 82, 0);
+  }
+}
+.dx-disco .dx-in .dx-box {
+  animation-name: dx-flash-disco;
+}
+.dx-disco .dx-in .dx-box4 {
+  animation-name: dx-flash-final-disco;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dx-rise {
     animation: none;

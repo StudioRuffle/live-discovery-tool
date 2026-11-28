@@ -50,9 +50,14 @@ export interface EditorApi {
 
 const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built on your thoughts and insights.";
 
-export function DecisionsView({ data, editor }: { data: ViewData; editor?: EditorApi }) {
+// "plain" is the black Figma look. "discovery" is the same page, same sizes and spacing, in the
+// client-facing discovery tool's colours: maroon ground with the grain glow, frosted maroon panels, coral titles.
+export type Look = "plain" | "discovery";
+
+export function DecisionsView({ data, editor, look = "plain" }: { data: ViewData; editor?: EditorApi; look?: Look }) {
   const root = useRef<HTMLDivElement>(null);
   const editing = Boolean(editor);
+  const disco = look === "discovery" && !editing;
 
   // Mark the page as scripted, so the resting (no-JS) state is the finished
   // page, and fade decisions that are away from the middle of the screen.
@@ -73,13 +78,30 @@ export function DecisionsView({ data, editor }: { data: ViewData; editor?: Edito
   }, [editing, data.phases]);
 
   return (
-    <div ref={root} className={`dx${editing ? " dx-edit" : ""}`}>
+    <div ref={root} className={`dx${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}`}>
+      <div className="dx-top">
+      {disco && (
+        <>
+          <div className="dx-glow-t" aria-hidden="true" />
+          <div className="dx-glow-b" aria-hidden="true" />
+        </>
+      )}
       <header className="dx-hero">
         <p className="dx-eyebrow dx-rise" style={{ animationDelay: "0ms" }}>
           {data.brand} Brand Strategy
         </p>
         <h1 className="dx-headline dx-rise" style={{ animationDelay: "90ms" }}>
-          <Field value={data.headline} editable={editing} onChange={(v) => editor?.onHeadline(v)} onBlur={() => editor?.onCommit("overview")} center placeholder="The headline" />
+          {disco && data.headline.includes(":") ? (
+            <span className="dx-text">
+              {data.headline.slice(0, data.headline.indexOf(":") + 1)} <span className="dx-hl-accent">{data.headline.slice(data.headline.indexOf(":") + 1).trim()}</span>
+            </span>
+          ) : (
+            <Field value={data.headline} editable={editing} onChange={(v) => editor?.onHeadline(v)} onBlur={() => editor?.onCommit("overview")} center placeholder="The headline" />
+          )}
+          {disco && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src="/brand/emoji/arrow_3.png" alt="" aria-hidden="true" draggable={false} className="dx-arrow-emoji" />
+          )}
         </h1>
         <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
           {FLOW_TEXT}
@@ -87,6 +109,7 @@ export function DecisionsView({ data, editor }: { data: ViewData; editor?: Edito
       </header>
 
       <Flow data={data} editing={editing} editor={editor} linked={new Set(data.phases.filter((p) => p.decisions.some((d) => d.content && !d.content.excluded && d.content.call)).map((p) => p.id))} />
+      </div>
 
       {data.phases.map((phase) => {
         const shown = editing ? phase.decisions : phase.decisions.filter((d) => d.content && !d.content.excluded && d.content.call);

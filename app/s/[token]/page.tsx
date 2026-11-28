@@ -66,8 +66,10 @@ function phaseLines(points: string[]) {
   return out;
 }
 
-export default async function SharedStrategy({ params }: { params: Promise<{ token: string }> }) {
+export default async function SharedStrategy({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ look?: string }> }) {
   const token = (await params).token;
+  // ?look=discovery shows the same strategy in the discovery tool's look (a trial).
+  const look = (await searchParams).look === "discovery" ? "discovery" : "plain";
   const data = await load(token);
   if (!data) notFound();
   if (data.updating) {
@@ -99,7 +101,7 @@ export default async function SharedStrategy({ params }: { params: Promise<{ tok
       })),
       never: overview?.never ?? [],
     };
-    return <DecisionsView data={view} />;
+    return <DecisionsView data={view} look={look} />;
   }
 
   const { css: themeStyles, links: fontLinks } = themeCss(data.theme, (slot) => `/s/${token}/font/${slot}`);
