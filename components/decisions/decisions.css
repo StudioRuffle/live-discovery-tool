@@ -795,9 +795,12 @@
   position: absolute;
   left: 50%;
   width: var(--dx-gw);
-  height: calc(var(--dx-gw) * 0.462);
+  height: calc(var(--dx-gw) * 0.5); /* taller than the image, so its base is never cut */
   z-index: 0;
   pointer-events: none;
+  /* ...and a fade at the base as a guard, so the image melts into the page colour. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0) 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 72%, rgba(0, 0, 0, 0) 100%);
   /* The image is stretched a little taller than its own shape and the bright
      edge trimmed, the same crop used in Design - Red2. */
   background-image: url(/brand/hero-glow.webp);
@@ -807,7 +810,7 @@
 .dx-glow-t {
   top: 0;
   transform: translateX(-50%);
-  background-position: center calc(var(--dx-gw) * -0.061);
+  background-position: center calc(var(--dx-gw) * -0.12);
 }
 .dx-glow-b {
   bottom: calc(-1 * clamp(64px, 7cqw, 100px));
@@ -838,6 +841,8 @@
 }
 .dx-disco .dx-headline {
   position: relative;
+  font-size: clamp(30px, 4.6cqw, 72px);
+  line-height: 0.95;
 }
 .dx-arrow-emoji {
   display: none;
@@ -846,7 +851,7 @@
   display: block;
   position: absolute;
   left: 0;
-  bottom: 17px;
+  bottom: 0.33em;
   width: clamp(44px, 5.5cqw, 82px);
   height: auto;
   max-width: none;
