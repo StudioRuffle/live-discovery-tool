@@ -129,7 +129,7 @@ export const DECISIONS: DecisionSlot[] = [
   {
     id: "lens",
     phase: "how_you_show_up",
-    title: "Innovative Look",
+    title: "Innovative & Bright",
     decides: "The quality that should run through the whole look, and how to explore it.",
     call: "The one quality the look is built with in mind (the top-ranked mood or word) and that its exact form is explored as concepts are built.",
     rule: "How every concept applies it and is tested, and what it must not look like.",
