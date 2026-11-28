@@ -236,25 +236,30 @@
 }
 
 /* The map builds in as a sum: 1, plus 2, plus 3, then their stems drop, the bar
-   closes in from both ends and 4 lights up. Each piece's delay is its --d. */
-.dx-js .dx-flow:not(.dx-in) .dx-box {
-  opacity: 0;
-  transform: translateY(14px);
-}
-.dx-js .dx-flow:not(.dx-in) .dx-join-line {
-  transform: scaleX(0);
-}
-.dx-js .dx-flow:not(.dx-in) .dx-plus,
-.dx-js .dx-flow:not(.dx-in) .dx-arrow {
-  opacity: 0;
-  scale: 0.4;
-}
-.dx-js .dx-flow:not(.dx-in) .dx-v {
-  transform: scaleY(0);
-}
-.dx-js .dx-flow:not(.dx-in) .dx-hl,
-.dx-js .dx-flow:not(.dx-in) .dx-hr {
-  transform: scaleX(0);
+   closes in from both ends and 4 lights up. Each piece's delay is its --d.
+   The start state is set in the stylesheet itself, for browsers that report
+   scripting, so it is already in place when the page first paints. Without
+   JavaScript the finished map simply shows. */
+@media (scripting: enabled) {
+  .dx-flow:not(.dx-in) .dx-box {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  .dx-flow:not(.dx-in) .dx-join-line {
+    transform: scaleX(0);
+  }
+  .dx-flow:not(.dx-in) .dx-plus,
+  .dx-flow:not(.dx-in) .dx-arrow {
+    opacity: 0;
+    scale: 0.4;
+  }
+  .dx-flow:not(.dx-in) .dx-v {
+    transform: scaleY(0);
+  }
+  .dx-flow:not(.dx-in) .dx-hl,
+  .dx-flow:not(.dx-in) .dx-hr {
+    transform: scaleX(0);
+  }
 }
 .dx-box {
   position: relative;
@@ -721,8 +726,10 @@
     height: auto;
     transform-origin: top center;
   }
-  .dx-js .dx-flow:not(.dx-in) .dx-join-line {
-    transform: scaleY(0);
+  @media (scripting: enabled) {
+    .dx-flow:not(.dx-in) .dx-join-line {
+      transform: scaleY(0);
+    }
   }
   .dx-box {
     min-height: 0;
@@ -960,16 +967,16 @@
   .dx *::after {
     transition: none !important;
   }
-  .dx-js .dx-flow:not(.dx-in) .dx-box,
-  .dx-js .dx-flow:not(.dx-in) .dx-plus,
-  .dx-js .dx-flow:not(.dx-in) .dx-arrow,
-  .dx-js .dx-flow:not(.dx-in) .dx-join-line,
+  .dx-flow:not(.dx-in) .dx-box,
+  .dx-flow:not(.dx-in) .dx-plus,
+  .dx-flow:not(.dx-in) .dx-arrow,
+  .dx-flow:not(.dx-in) .dx-join-line,
   .dx-in .dx-box {
     animation: none;
   }
-  .dx-js .dx-flow:not(.dx-in) .dx-v,
-  .dx-js .dx-flow:not(.dx-in) .dx-hl,
-  .dx-js .dx-flow:not(.dx-in) .dx-hr {
+  .dx-flow:not(.dx-in) .dx-v,
+  .dx-flow:not(.dx-in) .dx-hl,
+  .dx-flow:not(.dx-in) .dx-hr {
     opacity: 1;
     transform: none;
     scale: 1;
