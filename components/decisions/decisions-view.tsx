@@ -81,10 +81,10 @@ export function DecisionsView({ data, editor, look = "plain" }: { data: ViewData
     <div ref={root} className={`dx${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}`}>
       <div className="dx-top">
       {disco && (
-        <>
-          <div className="dx-glow-t" aria-hidden="true" />
-          <div className="dx-glow-b" aria-hidden="true" />
-        </>
+        <div className="dx-glows" aria-hidden="true">
+          <div className="dx-glow-t" />
+          <div className="dx-glow-b" />
+        </div>
       )}
       <header className="dx-hero">
         <p className="dx-eyebrow dx-rise" style={{ animationDelay: "0ms" }}>
@@ -208,7 +208,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
   const [a, b, c, d] = data.phases;
   // The build order: 1, +, 2, +, 3, the stems, the bar, then 4 (delays in seconds).
   const at = (s: number) => ({ "--d": `${s}s` }) as React.CSSProperties;
-  const boxAt = [0, 0.85, 1.7];
+  const boxAt = [0, 0.4, 0.8];
 
   // On the client page each box is a link that glides down to its own section.
   const goTo = (e: React.MouseEvent, id: string) => {
@@ -247,8 +247,8 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
     );
   const join = (i: number) => (
     <div className="dx-join" aria-hidden="true">
-      <i className="dx-join-line" style={at(0.55 + i * 0.85)} />
-      <i className="dx-plus" style={at(0.9 + i * 0.85)} />
+      <i className="dx-join-line" style={at(0.25 + i * 0.4)} />
+      <i className="dx-plus" style={at(0.45 + i * 0.4)} />
     </div>
   );
 
@@ -262,13 +262,13 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
         {c && box(c, 2)}
       </div>
       <div className="dx-conn" aria-hidden="true">
-        <i className="dx-v dx-v1" style={at(2.5)} />
-        <i className="dx-v dx-vt" style={at(2.5)} />
-        <i className="dx-v dx-v3" style={at(2.5)} />
-        <i className="dx-hl" style={at(3.05)} />
-        <i className="dx-hr" style={at(3.05)} />
-        <i className="dx-v dx-vc" style={at(3.65)} />
-        <svg className="dx-arrow" style={at(4.1)} width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <i className="dx-v dx-v1" style={at(1.2)} />
+        <i className="dx-v dx-vt" style={at(1.2)} />
+        <i className="dx-v dx-v3" style={at(1.2)} />
+        <i className="dx-hl" style={at(1.45)} />
+        <i className="dx-hr" style={at(1.45)} />
+        <i className="dx-v dx-vc" style={at(1.75)} />
+        <svg className="dx-arrow" style={at(1.95)} width="15" height="15" viewBox="0 0 15 15" fill="none">
           <circle cx="7.5" cy="7.5" r="7" stroke="currentColor" />
           <path d="M4.8 6.4l2.7 2.9 2.7-2.9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -277,7 +277,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
         shell(
           d,
           "dx-box dx-box4",
-          at(4.25),
+          at(2.05),
           <>
             <h2 className="dx-display dx-box-title">
               <span>{d.order}.</span>

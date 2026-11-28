@@ -258,32 +258,32 @@
 }
 .dx-box {
   position: relative;
-  transition: opacity 0.7s var(--dx-ease) var(--d, 0s), transform 0.7s var(--dx-ease) var(--d, 0s), translate 0.3s var(--dx-ease) 0s,
+  transition: opacity 0.5s var(--dx-ease) var(--d, 0s), transform 0.5s var(--dx-ease) var(--d, 0s), translate 0.3s var(--dx-ease) 0s,
     border-color 0.3s ease 0s, background-color 0.3s ease 0s;
 }
 .dx-join-line {
-  transition: transform 0.55s var(--dx-ease);
+  transition: transform 0.4s var(--dx-ease);
   transition-delay: var(--d, 0s);
 }
 .dx-plus,
 .dx-arrow {
-  transition: opacity 0.3s ease, scale 0.5s var(--dx-ease);
+  transition: opacity 0.2s ease, scale 0.35s var(--dx-ease);
   transition-delay: var(--d, 0s);
 }
 .dx-v,
 .dx-hl,
 .dx-hr {
-  transition: transform 0.6s var(--dx-ease);
+  transition: transform 0.4s var(--dx-ease);
   transition-delay: var(--d, 0s);
 }
 /* Each box flashes bright as it arrives, then settles to the resting grey. 4 flashes last and brightest. */
 .dx-in .dx-box {
-  animation: dx-flash 1.5s ease-out backwards;
+  animation: dx-flash 1s ease-out backwards;
   animation-delay: var(--d, 0s);
 }
 .dx-in .dx-box4 {
   animation-name: dx-flash-final;
-  animation-duration: 2s;
+  animation-duration: 1.4s;
 }
 @keyframes dx-flash {
   0% {
@@ -789,6 +789,16 @@
 /* The grain glow: along the top, and the same image turned over at the foot of
    the opening, just above the first divider (as in Design - Red2). It sits behind
    the opening, adds no height and never moves anything. */
+.dx-glows {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  bottom: calc(-1 * clamp(64px, 7cqw, 100px)); /* ends at the first divider */
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
 .dx-glow-t,
 .dx-glow-b {
   --dx-gw: min(100cqw, 2000px); /* the glow is never wider than 2000px */
@@ -813,7 +823,8 @@
   background-position: center calc(var(--dx-gw) * -0.12);
 }
 .dx-glow-b {
-  bottom: calc(-1 * clamp(64px, 7cqw, 100px));
+  /* Moved down by 6% of the width; the divider cuts off the same amount at the base. */
+  bottom: calc(var(--dx-gw) * -0.06);
   transform: translateX(-50%) rotate(180deg);
   background-position: center calc(var(--dx-gw) * -0.089);
 }
