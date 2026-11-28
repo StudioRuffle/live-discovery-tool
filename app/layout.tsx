@@ -1,7 +1,9 @@
+import { SITE_URL } from "@/lib/site-config";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import localFont from "next/font/local";
 import { Logo } from "@/components/logo";
+import { HideOnShare } from "@/components/hide-on-share";
 import "./globals.css";
 
 const inter = Inter({
@@ -16,7 +18,7 @@ const raghero = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://live-discovery-tool.netlify.app"),
+  metadataBase: new URL(SITE_URL),
   title: "Live Discovery Session Tool",
   description: "Live workshop-facilitation tool",
   openGraph: {
@@ -36,8 +38,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${inter.variable} ${raghero.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <Logo />
+      <body className="relative min-h-full flex flex-col">
+        <HideOnShare>
+          <Logo />
+        </HideOnShare>
         {children}
       </body>
     </html>

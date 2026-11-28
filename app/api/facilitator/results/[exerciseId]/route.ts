@@ -33,6 +33,11 @@ export async function GET(
 
   for (const row of data ?? []) {
     const payload = row.payload as PairResponsePayload;
+    // The word pairs screen's single note has no pair: report it with an empty pairId.
+    if (!payload?.pairId && payload?.note?.trim()) {
+      notes.push({ pairId: "", note: payload.note.trim(), submittedAt: row.submitted_at });
+      continue;
+    }
     if (!payload?.pairId || !payload.choice) continue;
 
     counts[payload.pairId] ??= { left: 0, right: 0 };

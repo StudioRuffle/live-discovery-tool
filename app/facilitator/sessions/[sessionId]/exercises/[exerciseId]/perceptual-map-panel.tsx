@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { PerceptualMapConfig } from "@/lib/types";
+import { responseCount } from "@/lib/plural";
 
 interface PlacementRow {
   attendeeId: string;
@@ -69,13 +70,13 @@ export function PerceptualMapPanel({
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-4">
-      <p className="text-lg text-white/60">{respondents} responses</p>
+      <p className="text-lg text-white/60">{responseCount(respondents)}</p>
 
-      <div className="flex items-center justify-center font-display text-2xl">
+      <div className="flex items-center justify-center text-xl font-medium leading-snug">
         {config.yAxis.top}
       </div>
       <div className="flex items-stretch gap-3">
-        <div className="flex items-center [writing-mode:vertical-rl] rotate-180 font-display text-2xl">
+        <div className="flex items-center [writing-mode:vertical-rl] rotate-180 text-xl font-medium leading-snug">
           {config.xAxis.left}
         </div>
         <div className="relative aspect-square flex-1 rounded-lg bg-black/20">
@@ -94,11 +95,11 @@ export function PerceptualMapPanel({
             />
           ))}
         </div>
-        <div className="flex items-center [writing-mode:vertical-rl] font-display text-2xl">
+        <div className="flex items-center [writing-mode:vertical-rl] text-xl font-medium leading-snug">
           {config.xAxis.right}
         </div>
       </div>
-      <div className="flex items-center justify-center font-display text-2xl">
+      <div className="flex items-center justify-center text-xl font-medium leading-snug">
         {config.yAxis.bottom}
       </div>
 

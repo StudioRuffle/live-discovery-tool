@@ -1,10 +1,12 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import {
   closeSession,
   duplicateSession,
+  renameSession,
   resetSessionResponses,
 } from "../../actions";
 import type { Client, SessionStatus } from "@/lib/types";
@@ -27,6 +29,9 @@ export function SessionActions({
   const [closing, setClosing] = useState(false);
   const [duplicating, setDuplicating] = useState(false);
   const [showDuplicateForm, setShowDuplicateForm] = useState(false);
+  const [showRenameForm, setShowRenameForm] = useState(false);
+  const [renameDraft, setRenameDraft] = useState(sessionName);
+  const [renaming, setRenaming] = useState(false);
   const [duplicateName, setDuplicateName] = useState(`${sessionName} (copy)`);
   const [duplicateClientId, setDuplicateClientId] = useState(currentClientId);
 
@@ -68,6 +73,27 @@ export function SessionActions({
     }
   }
 
+  async function handleRename(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = renameDraft.trim();
+    if (!trimmed) return;
+    if (trimmed === sessionName) {
+      setShowRenameForm(false);
+      return;
+    }
+    setRenaming(true);
+    const formData = new FormData();
+    formData.set("session_id", sessionId);
+    formData.set("name", trimmed);
+    try {
+      await renameSession(formData);
+      router.refresh();
+      setShowRenameForm(false);
+    } finally {
+      setRenaming(false);
+    }
+  }
+
   async function handleDuplicate(e: React.FormEvent) {
     e.preventDefault();
     if (!duplicateName.trim()) return;
@@ -90,7 +116,7 @@ export function SessionActions({
           <button
             onClick={handleClose}
             disabled={closing}
-            className="rounded-xl border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-white/40 disabled:opacity-50"
+            className="rounded-xl glass px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
           >
             {closing ? "Closing…" : "Close session"}
           </button>
@@ -103,12 +129,41 @@ export function SessionActions({
           {resetting ? "Resetting…" : "Reset responses"}
         </button>
         <button
+          onClick={() => {
+            setRenameDraft(sessionName);
+            setShowRenameForm((v) => !v);
+          }}
+          className="rounded-xl glass px-3 py-1.5 text-xs font-semibold text-white"
+        >
+          Rename
+        </button>
+        <button
           onClick={() => setShowDuplicateForm((v) => !v)}
-          className="rounded-xl border border-white/20 px-3 py-1.5 text-xs font-semibold text-white transition hover:border-white/40"
+          className="rounded-xl glass px-3 py-1.5 text-xs font-semibold text-white"
         >
           Duplicate session
         </button>
       </div>
+
+      {showRenameForm && (
+        <form onSubmit={handleRename} className="flex w-full max-w-sm items-center gap-2">
+          <input
+            type="text"
+            value={renameDraft}
+            onChange={(e) => setRenameDraft(e.target.value)}
+            aria-label="Session name"
+            autoFocus
+            required
+            maxLength={120}
+            className="min-w-0 flex-1 rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
+          />
+          <button
+            type="submit"
+            disabled={renaming}
+            className="group shrink-0 rounded-xl glass-btn px-4 py-2 text-sm font-medium disabled:opacity-50"
+          ><span className="inline-flex items-center gap-3">{renaming ? "Saving…" : "Save"}<ArrowIcon direction="right" /></span></button>
+        </form>
+      )}
 
       {showDuplicateForm && (
         <form onSubmit={handleDuplicate} className="flex w-full max-w-sm flex-col gap-2">
@@ -117,12 +172,12 @@ export function SessionActions({
             value={duplicateName}
             onChange={(e) => setDuplicateName(e.target.value)}
             required
-            className="rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
           />
           <select
             value={duplicateClientId}
             onChange={(e) => setDuplicateClientId(e.target.value)}
-            className="rounded-xl border border-white/15 bg-ink px-3 py-2 text-sm text-white outline-none focus:border-brand"
+            className="rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
           >
             {clients.map((c) => (
               <option key={c.id} value={c.id}>
@@ -133,10 +188,8 @@ export function SessionActions({
           <button
             type="submit"
             disabled={duplicating}
-            className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50"
-          >
-            {duplicating ? "Duplicating…" : "Create copy"}
-          </button>
+            className="group rounded-xl glass-btn px-4 py-2 text-sm font-medium disabled:opacity-50"
+          ><span className="inline-flex items-center gap-3">{duplicating ? "Duplicating…" : "Create copy"}<ArrowIcon direction="right" /></span></button>
         </form>
       )}
     </div>

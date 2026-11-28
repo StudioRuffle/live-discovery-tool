@@ -162,10 +162,13 @@ The one exercise type where attendees write to Storage, not just
 ```json
 {
   "references": [
-    { "url": "https://.../image.jpg", "path": "exerciseId/attendeeId/uuid.jpg", "why": "Confident use of type" }
+    { "url": "https://.../image.jpg", "path": "exerciseId/attendeeId/uuid.jpg", "why": "Confident use of type" },
+    { "link": "https://example.com/some-event", "why": "Feels like the room we want" }
   ]
 }
 ```
+Each reference is an uploaded image (`url` + `path`), a pasted http(s) `link`,
+or both; only image references have a Storage `path` to clean up.
 Deleting this exercise (or its discovery) sweeps the `attendee-references`
 bucket for paths found in `responses.payload`, not `exercises.config` —
 the one cleanup path that reads from responses instead of config.
@@ -258,6 +261,27 @@ key, not `imageId` — a stage isn't an image — which is why
 Live-call-only tool (see `LIVE_DISCOVERY_TEMPLATE` in
 `lib/discovery-templates.ts`) — not part of the 25-item async template.
 
+## `sacred_cows`
+
+Added in `0011_sacred_cows.sql`. Facilitator lists the client's *current*
+brand elements (existing logo, tagline, colour, mascot...); attendees tag
+each one Keep, Flexible, or Kill - tells the design team what's actually
+off-limits versus fair game before they start, rather than finding out
+partway through a round of concepts.
+
+**config**
+```json
+{ "items": [{ "id": "i1", "label": "Current logo" }] }
+```
+
+**payload** (one row per attendee per item - item_key from the generic
+`itemId` key, same as `journey_stage_reaction`, since these are text
+items, not images)
+```json
+{ "itemId": "i1", "verdict": "keep" }
+```
+`verdict` is `"keep"`, `"flexible"`, or `"kill"`.
+
 ## `question`
 
 One of 7 question kinds (`text`, `choice`, `scale`, `scales`, `ranking`,
@@ -298,6 +322,32 @@ Results are shown by respondent name (via `attendees.name`, joined in
 anonymous, same as the legacy `questionnaire` type below — knowing who
 said what is the point of a question, unlike the anonymous-by-design
 exercise types.
+
+## `question` kind `wall` (Write & Vote) and kind `predict` (Predict the room)
+
+Two live-room exercises that sit inside the `question` family, so they need
+no database change. Both use `responses.item_key` (generated from `itemId`)
+to hold several rows per attendee.
+
+**wall config**: `{ "kind": "wall", "text": "...", "maxIdeas": 3, "votesEach": 3, "stage": "write" }`.
+`stage` is `write` -> `vote` -> `results`, moved by the facilitator
+(`setWallStage`); attendee phones poll `exercises.config` and follow it.
+
+**wall payloads** (anon can read `responses`, which is how phones show each
+other's ideas without names):
+```json
+{ "kind": "idea", "itemId": "idea-1", "text": "..." }
+{ "kind": "vote", "itemId": "vote:<authorId>:<ideaItemId>", "ideaKey": "<authorId>:<ideaItemId>" }
+{ "kind": "wall", "text": "(finished)" }
+```
+The last row has no `itemId` (so `item_key` is `''`); it is the marker the
+attendee flow uses to know the exercise is finished. Anything reading wall
+answers must ignore rows whose `kind` is not `idea` or `vote`.
+
+**predict config**: `{ "kind": "predict", "text": "...", "targetExerciseId": "<exercise id>" }`.
+**predict payload** (one row, `item_key ''`): `{ "kind": "predict", "text": "(predicted)", "picks": { "<pairId>": "left" } }`
+for pair exercises, or `{ ..., "pick": "<item id>" }` for the top item of a
+ranking or point split. Predictions are never sent to the strategy evidence.
 
 ## `questionnaire` (legacy)
 

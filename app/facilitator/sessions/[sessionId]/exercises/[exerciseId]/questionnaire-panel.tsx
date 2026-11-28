@@ -62,7 +62,7 @@ export function QuestionnairePanel({
       <div className="flex flex-col gap-4">
         {results?.responses.map((r) => (
           <div key={r.attendeeId} className="rounded-lg bg-black/20 p-5">
-            <p className="mb-3 font-display text-2xl text-brand">{r.attendeeName}</p>
+            <p className="mb-3 headline text-2xl text-brand">{r.attendeeName}</p>
             <div className="flex flex-col gap-3">
               {r.answers.map((a) => (
                 <div key={a.questionId}>

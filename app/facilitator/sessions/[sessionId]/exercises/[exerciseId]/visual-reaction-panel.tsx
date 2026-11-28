@@ -1,5 +1,7 @@
 "use client";
 
+import { ReactionIcon } from "@/components/reaction-icon";
+import { ImageLightbox } from "@/components/image-lightbox";
 import { useEffect, useState } from "react";
 import type { ImageItem } from "@/lib/types";
 
@@ -34,9 +36,12 @@ export function VisualReactionPanel({
 
     async function poll() {
       try {
-        const res = await fetch(`/api/facilitator/visual-reaction-results/${exerciseId}`, {
-          cache: "no-store",
-        });
+        const res = await fetch(
+          `/api/facilitator/visual-reaction-results/${exerciseId}`,
+          {
+            cache: "no-store",
+          },
+        );
         if (!res.ok) return;
         const data = (await res.json()) as ResultsResponse;
         if (!cancelled) setResults(data);
@@ -58,7 +63,8 @@ export function VisualReactionPanel({
   }
 
   const sorted = [...images].sort(
-    (a, b) => divisiveness(results?.counts[a.id]) - divisiveness(results?.counts[b.id])
+    (a, b) =>
+      divisiveness(results?.counts[a.id]) - divisiveness(results?.counts[b.id]),
   );
 
   return (
@@ -71,30 +77,55 @@ export function VisualReactionPanel({
 
         return (
           <div key={img.id} className="flex gap-6 rounded-lg bg-black/20 p-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={img.url}
-              alt=""
-              className="h-40 w-40 flex-shrink-0 rounded object-cover"
-            />
+            {img.mediaType === "video" ? (
+              <video
+                src={img.url}
+                muted
+                loop
+                playsInline
+                controls
+                className="h-40 w-40 flex-shrink-0 rounded object-cover"
+              />
+            ) : (
+              <ImageLightbox
+                src={img.url}
+                caption={img.label}
+                className="h-40 w-40 flex-shrink-0"
+              />
+            )}
             <div className="flex flex-1 flex-col gap-2">
-              {img.label && <p className="text-sm text-white/60">{img.label}</p>}
-              <div className="flex h-10 w-full overflow-hidden rounded-lg bg-ink-light text-lg font-semibold">
+              {img.label && (
+                <p className="text-sm text-white/60">{img.label}</p>
+              )}
+              <div className="flex h-10 w-full overflow-hidden rounded-xl bg-white/[0.06] text-lg font-semibold">
                 <div
                   className="flex items-center justify-end bg-green-500 pr-3 transition-all duration-500"
                   style={{ width: `${upPct}%` }}
                 >
-                  {c.up > 0 && `👍 ${c.up}`}
+                  {c.up > 0 && (
+                    <span className="flex items-center gap-1.5">
+                      <ReactionIcon direction="up" className="-my-1.5 h-9 w-9" />
+                      {c.up}
+                    </span>
+                  )}
                 </div>
                 <div
                   className="flex items-center justify-start bg-red-500 pl-3 transition-all duration-500"
                   style={{ width: `${100 - upPct}%` }}
                 >
-                  {c.down > 0 && `👎 ${c.down}`}
+                  {c.down > 0 && (
+                    <span className="flex items-center gap-1.5">
+                      <ReactionIcon direction="down" className="-my-1.5 h-9 w-9" />
+                      {c.down}
+                    </span>
+                  )}
                 </div>
               </div>
               {notes.map((n, i) => (
-                <p key={`${n.submittedAt}-${i}`} className="text-sm text-white/70">
+                <p
+                  key={`${n.submittedAt}-${i}`}
+                  className="text-sm text-white/70"
+                >
                   {n.note}
                 </p>
               ))}

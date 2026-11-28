@@ -1,4 +1,4 @@
-import type { QuestionItemConfig, QuestionItemResponsePayload } from "./types";
+import type { AudioNote, QuestionItemConfig, QuestionItemResponsePayload } from "./types";
 
 // A question's in-progress answer state, keyed by exercise id in the
 // caller's answers map. Which fields are used depends on the question
@@ -12,6 +12,8 @@ export interface Draft {
   order?: string[];
   fills?: string[][]; // kind "fill" - [sentenceIndex][blankIndex]
   words?: Record<string, string[]>; // kind "wordbank" - groupId -> chosen words
+  rivals?: { name: string; threat: string }[]; // kind "rivals" - [slotIndex]
+  audio?: AudioNote; // kind "text" - a voice note that's already uploaded (a fresh recording lives in flow state until submit)
 }
 
 export function scaleNumbers(q: QuestionItemConfig): number[] {
@@ -34,7 +36,13 @@ export function blankSize(q: QuestionItemConfig, i: number): "sm" | "lg" {
   return q.blankWidths?.[i] ?? q.blankWidth ?? "sm";
 }
 
-export function isQuestionComplete(q: QuestionItemConfig, d: Draft | undefined): boolean {
+// `hasAudio` = a voice note exists (freshly recorded or already saved) - for
+// a text question that allows audio it stands in for typed text.
+export function isQuestionComplete(
+  q: QuestionItemConfig,
+  d: Draft | undefined,
+  hasAudio = false
+): boolean {
   switch (q.kind ?? "text") {
     case "choice":
       return typeof d?.value === "string" && d.value.length > 0;
@@ -57,9 +65,41 @@ export function isQuestionComplete(q: QuestionItemConfig, d: Draft | undefined):
       const groups = q.wordGroups ?? [];
       return groups.length > 0 && (d?.words?.[groups[0].id]?.length ?? 0) >= 1;
     }
+    case "rivals":
+      // Only the first rival's name is needed; the other slots and every
+      // "what makes them a threat" line are optional.
+      return Boolean(d?.rivals?.[0]?.name?.trim());
     default:
-      return typeof d?.value === "string" && d.value.trim().length > 0;
+      return (
+        (hasAudio && Boolean(q.allowAudio)) || (typeof d?.value === "string" && d.value.trim().length > 0)
+      );
   }
+}
+
+// A choice option that invites a free-text answer ("Something else",
+// "Other", "Other (please specify)"). Picking one opens a box to say what.
+export function isOtherOption(opt: string | undefined): boolean {
+  return /^\s*(something else|other)\b/i.test(opt ?? "");
+}
+
+const WEAK_TEXT_ANSWER_MAX_WORDS = 2;
+
+// Flags a free-text answer as worth nudging for more depth - short enough
+// that a facilitator reviewing it later would want the attendee to have
+// said more (e.g. "Money" for "What's holding the brand back?"). Only
+// applies to kind "text": every other kind is already a bounded input
+// (a pick, a number, a rank) where "short" doesn't mean "shallow". Skipped
+// entirely when the question is flagged `skipDepthNudge` - some text
+// questions genuinely expect a one-word/yes-or-no answer.
+export function isWeakTextAnswer(
+  q: QuestionItemConfig,
+  d: Draft | undefined,
+  hasAudio = false
+): boolean {
+  if ((q.kind ?? "text") !== "text" || q.skipDepthNudge || hasAudio) return false;
+  const value = typeof d?.value === "string" ? d.value.trim() : "";
+  if (!value) return false;
+  return value.split(/\s+/).length <= WEAK_TEXT_ANSWER_MAX_WORDS;
 }
 
 export function serializeQuestionAnswer(
@@ -110,6 +150,13 @@ export function serializeQuestionAnswer(
     }
     return { ...base, fills, text: sentences.join("  ·  ") };
   }
+  if (kind === "rivals") {
+    const rivals = (d.rivals ?? [])
+      .map((r) => ({ name: r?.name?.trim() ?? "", threat: r?.threat?.trim() ?? "" }))
+      .filter((r) => r.name || r.threat);
+    const text = rivals.map((r, i) => `${i + 1}. ${r.name || "(unnamed)"}${r.threat ? `: ${r.threat}` : ""}`).join("  ·  ");
+    return { ...base, rivals, text };
+  }
   if (kind === "wordbank") {
     const groups = q.wordGroups ?? [];
     const words = d.words ?? {};
@@ -118,5 +165,9 @@ export function serializeQuestionAnswer(
       .join("  ·  ");
     return { ...base, words, text };
   }
-  return { ...base, text: String(d.value ?? "").trim() };
+  const text = String(d.value ?? "").trim();
+  if (d.audio && q.allowAudio) {
+    return { ...base, text: text || "(voice note)", audio: d.audio };
+  }
+  return { ...base, text };
 }

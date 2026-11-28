@@ -10,5 +10,5 @@ export function Panel({
   className?: string;
   children: React.ReactNode;
 }) {
-  return <div className={`rounded-2xl bg-panel ${className}`}>{children}</div>;
+  return <div className={`panel-glass rounded-[28px] ${className}`}>{children}</div>;
 }

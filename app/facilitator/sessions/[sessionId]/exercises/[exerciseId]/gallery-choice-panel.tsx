@@ -1,7 +1,9 @@
 "use client";
 
+import { ImageLightbox } from "@/components/image-lightbox";
 import { useEffect, useState } from "react";
 import type { ImageItem } from "@/lib/types";
+import { responseCount } from "@/lib/plural";
 
 interface ChoiceResultsResponse {
   counts: Record<string, number>;
@@ -53,16 +55,15 @@ export function GalleryChoicePanel({
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
-      <p className="text-lg text-white/60">{results?.total ?? 0} responses</p>
+      <p className="text-lg text-white/60">{responseCount(results?.total ?? 0)}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {sorted.map((img) => {
           const count = counts[img.id] ?? 0;
           const notes = results?.notes.filter((n) => n.imageId === img.id) ?? [];
           return (
             <div key={img.id} className="flex flex-col gap-2 rounded-lg bg-black/20 p-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={img.url} alt="" className="aspect-square w-full rounded object-cover" />
-              <div className="h-6 w-full overflow-hidden rounded-lg bg-ink-light">
+              <ImageLightbox src={img.url} caption={img.label} />
+              <div className="h-6 w-full overflow-hidden rounded-xl bg-white/[0.06]">
                 <div
                   className="flex h-full items-center justify-end bg-brand pr-2 text-xs font-semibold text-white transition-all duration-500"
                   style={{ width: `${Math.round((count / maxCount) * 100)}%` }}

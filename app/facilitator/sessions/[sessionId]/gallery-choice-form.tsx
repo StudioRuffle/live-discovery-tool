@@ -1,15 +1,20 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useState } from "react";
-import { createGalleryChoiceExercise } from "./new-exercise-actions";
+import { createGalleryChoiceExercise, updateGalleryChoiceExercise } from "./new-exercise-actions";
 import { IntroTextField } from "./intro-text-field";
 import { ImageManager } from "./exercises/[exerciseId]/image-manager";
 import type { Exercise, ExerciseType, GalleryChoiceConfig, PhaseId } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
 // Shared by word_to_image_bridge and typography_pairing (isGalleryChoiceType)
-// - same two-step create-then-upload pattern as GallerySortForm/
-// visual_reaction. `showPrompt` is the only difference between the two:
-// word_to_image_bridge asks for the bridge word, typography_pairing skips it.
+// - create mode is the two-step create-then-upload pattern shared with
+// GallerySortForm/visual_reaction. `showPrompt` is the only difference
+// between the two: word_to_image_bridge asks for the bridge word,
+// typography_pairing skips it. Edit mode (`exerciseId` given) skips
+// straight to editing the prompt - images stay manageable via the
+// separate "Upload images" link.
 export function GalleryChoiceForm({
   discoveryId,
   type,
@@ -17,6 +22,9 @@ export function GalleryChoiceForm({
   title,
   showPrompt,
   items,
+  exerciseId,
+  defaultPrompt,
+  defaultIntroText,
   onDone,
 }: {
   discoveryId: string;
@@ -25,8 +33,12 @@ export function GalleryChoiceForm({
   title: string;
   showPrompt: boolean;
   items: Exercise[];
+  exerciseId?: string;
+  defaultPrompt?: string;
+  defaultIntroText?: string | null;
   onDone: () => void;
 }) {
+  const isEditing = Boolean(exerciseId);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const created = items.find((i) => i.id === createdId);
   const createdConfig = created?.config as GalleryChoiceConfig | undefined;
@@ -42,10 +54,8 @@ export function GalleryChoiceForm({
         <button
           type="button"
           onClick={onDone}
-          className="self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-        >
-          Done
-        </button>
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">Done<ArrowIcon direction="right" /></span></button>
       </div>
     );
   }
@@ -53,14 +63,25 @@ export function GalleryChoiceForm({
   return (
     <form
       action={async (formData) => {
+        if (isEditing) {
+          await updateGalleryChoiceExercise(formData);
+          onDone();
+          return;
+        }
         const { id } = await createGalleryChoiceExercise(formData);
         setCreatedId(id);
       }}
       className="flex flex-col gap-3"
     >
-      <input type="hidden" name="discovery_id" value={discoveryId} />
-      <input type="hidden" name="type" value={type} />
-      <input type="hidden" name="phase" value={phase} />
+      {isEditing ? (
+        <input type="hidden" name="exercise_id" value={exerciseId} />
+      ) : (
+        <>
+          <input type="hidden" name="discovery_id" value={discoveryId} />
+          <input type="hidden" name="type" value={type} />
+          <input type="hidden" name="phase" value={phase} />
+        </>
+      )}
       <p className="text-sm font-semibold text-white/70">{title}</p>
 
       {showPrompt && (
@@ -73,19 +94,28 @@ export function GalleryChoiceForm({
             name="prompt"
             required
             placeholder="Bold"
-            className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultPrompt}
+            className="w-full rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
         </label>
       )}
 
-      <IntroTextField />
+      <IntroTextField defaultValue={defaultIntroText} />
 
-      <button
-        type="submit"
-        className="self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-      >
-        Next — add images
-      </button>
+      <div className="flex gap-2">
+        <SubmitButton
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">{isEditing ? "Save" : "Next — add images"}<ArrowIcon direction="right" /></span></SubmitButton>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="self-start rounded-xl glass px-4 py-2 font-semibold text-white"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

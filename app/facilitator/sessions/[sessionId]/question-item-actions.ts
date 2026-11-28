@@ -31,6 +31,13 @@ function readKindFields(
   formData: FormData
 ): Partial<QuestionItemConfig> {
   switch (kind) {
+    case "text":
+      return {
+        allowAudio: formData.get("allow_audio") === "on",
+        skipDepthNudge: formData.get("skip_depth_nudge") === "on",
+        allowSkip: formData.get("allow_skip") === "on",
+        referenceExerciseId: String(formData.get("reference_exercise_id") ?? "").trim() || undefined,
+      };
     case "choice":
       return {
         options: lines(formData.get("options")),
@@ -77,6 +84,17 @@ function readKindFields(
         allowCustom: formData.get("allow_custom") === "on",
       };
     }
+    case "wall":
+      return {
+        maxIdeas: Math.min(5, Math.max(1, Number(formData.get("max_ideas") ?? 3))),
+        votesEach: Math.min(10, Math.max(1, Number(formData.get("votes_each") ?? 3))),
+        ranked: formData.get("ranked") === "on",
+        blanks: String(formData.get("blanks") ?? "").split("\n").map((b) => b.trim()).filter(Boolean).slice(0, 4),
+        // A new wall starts on the writing stage; editing keeps whichever stage it is on.
+        stage: "write",
+      };
+    case "predict":
+      return { targetExerciseId: String(formData.get("target_exercise_id") ?? "").trim() || undefined };
     default:
       return {};
   }
@@ -94,6 +112,7 @@ export async function createQuestionItem(formData: FormData) {
   const kind = String(formData.get("kind") ?? "text") as QuestionnaireQuestionKind;
   const text = String(formData.get("text") ?? "").trim();
   const help = String(formData.get("help") ?? "").trim();
+  const example = String(formData.get("example") ?? "").trim();
   if (!discoveryId || !phase || !text) return;
 
   const supabase = createAdminClient();
@@ -104,6 +123,7 @@ export async function createQuestionItem(formData: FormData) {
     text,
     kind,
     help: help || undefined,
+    example: example || undefined,
     ...readKindFields(kind, formData),
   };
 
@@ -131,6 +151,7 @@ export async function updateQuestionItem(formData: FormData) {
   const exerciseId = String(formData.get("exercise_id") ?? "");
   const text = String(formData.get("text") ?? "").trim();
   const help = String(formData.get("help") ?? "").trim();
+  const example = String(formData.get("example") ?? "").trim();
   if (!sessionId || !exerciseId || !text) return;
 
   const supabase = createAdminClient();
@@ -148,7 +169,9 @@ export async function updateQuestionItem(formData: FormData) {
     ...existing,
     text,
     help: help || undefined,
+    example: example || undefined,
     ...readKindFields(kind, formData),
+    ...(kind === "wall" ? { stage: existing.stage ?? "write" } : {}),
   };
 
   const { error } = await supabase.from("exercises").update({ config }).eq("id", exerciseId);

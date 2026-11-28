@@ -1,4 +1,5 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -10,10 +11,16 @@ import {
   deleteDiscoveryAction,
   renameDiscovery,
   reorderExercise,
+  setExerciseReveal,
+  updateExercisePhase,
 } from "../../actions";
 import { createQuestionItem, updateQuestionItem } from "./question-item-actions";
 import { DeleteExerciseButton } from "./delete-exercise-button";
 import { CopyEmailButton } from "./copy-email-button";
+import { AddFacilitatorItems, FacilitatorOnlyRow } from "./facilitator-only-rows";
+import { DragHandle, usePhaseDrop, useRowDrag } from "./drag-reorder";
+import { setShownInPresent } from "./present-actions";
+import { hiddenFromPresent, isFacilitatorOnly, isHoldItem, isPresentSettings } from "@/lib/facilitator-only";
 import { PairExerciseForm } from "./pair-exercise-form";
 import { PerceptualMapForm } from "./perceptual-map-form";
 import { PriorityRankingForm } from "./priority-ranking-form";
@@ -24,19 +31,38 @@ import { GalleryChoiceForm } from "./gallery-choice-form";
 import { ColourReactionForm } from "./colour-reaction-form";
 import { JourneyStageReactionForm } from "./journey-stage-reaction-form";
 import { CompetitiveRatingMatrixForm } from "./competitive-rating-matrix-form";
+import { SacredCowsForm } from "./sacred-cows-form";
+import { IntroOnlyEditForm } from "./intro-only-edit-form";
+import { VisualReactionEditForm } from "./visual-reaction-edit-form";
 import { IntroTextField } from "./intro-text-field";
 import { KIND_OPTIONS, QuestionFields } from "./question-fields";
 import { ImageManager } from "./exercises/[exerciseId]/image-manager";
 import { BuildTemplateButtons } from "./build-template-buttons";
-import type {
-  Delivery,
-  Discovery,
-  Exercise,
-  ExerciseType,
-  QuestionItemConfig,
-  QuestionnaireQuestionKind,
-  VisualReactionConfig,
+import {
+  isGalleryChoiceType,
+  isGallerySortType,
+  isPairExerciseType,
+  type AttendeeReferencesConfig,
+  type ColourReactionConfig,
+  type CompetitiveRatingMatrixConfig,
+  type Delivery,
+  type Discovery,
+  type Exercise,
+  type ExerciseType,
+  type GalleryChoiceConfig,
+  type GallerySortConfig,
+  type PairExerciseConfig,
+  type PerceptualMapConfig,
+  type PhaseId,
+  type PointAllocationConfig,
+  type PriorityRankingConfig,
+  type QuestionItemConfig,
+  type QuestionnaireQuestionKind,
+  type SacredCowsConfig,
+  type StageReactionConfig,
+  type VisualReactionConfig,
 } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
 const EXERCISE_TYPE_OPTIONS: { value: ExerciseType; label: string }[] = [
   { value: "values_tension", label: "Values in Tension — word pairs" },
@@ -54,16 +80,17 @@ const EXERCISE_TYPE_OPTIONS: { value: ExerciseType; label: string }[] = [
   { value: "typography_pairing", label: "Typography Pairing" },
   { value: "journey_stage_reaction", label: "Journey-Stage Reaction" },
   { value: "competitive_rating_matrix", label: "Competitive Rating Matrix" },
+  { value: "sacred_cows", label: "Sacred Cows" },
 ];
 
 type ItemType = QuestionnaireQuestionKind | ExerciseType;
 
-const cardClass = "flex flex-col gap-4 rounded-2xl border border-white/15 bg-white/[0.03] p-5";
+const cardClass = "flex flex-col gap-4 rounded-2xl glass-still p-5";
 const nestedCardClass = "flex flex-col gap-4 rounded-xl border border-white/10 bg-white/[0.02] p-4";
 const primaryButtonClass =
-  "self-start rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark disabled:opacity-50";
+  "self-start rounded-xl glass-btn px-4 py-2 text-sm font-medium disabled:opacity-50";
 const secondaryButtonClass =
-  "self-start rounded-xl border border-white/20 px-4 py-2 text-sm font-semibold text-white transition hover:border-white/40";
+  "self-start rounded-xl glass px-4 py-2 text-sm font-semibold text-white";
 
 function isQuestionKind(value: string): value is QuestionnaireQuestionKind {
   return KIND_OPTIONS.some((k) => k.value === value);
@@ -72,7 +99,7 @@ function isQuestionKind(value: string): value is QuestionnaireQuestionKind {
 function itemLabel(item: Exercise): string {
   if (item.type === "question") {
     const label = KIND_OPTIONS.find((k) => k.value === ((item.config as QuestionItemConfig).kind ?? "text"))?.label;
-    return label ?? "Question";
+    return label ?? ((item.config as QuestionItemConfig).kind === "personality" ? "Personality profile" : (item.config as QuestionItemConfig).kind === "hold" ? "Hold screen" : "Question");
   }
   return EXERCISE_TYPE_OPTIONS.find((t) => t.value === item.type)?.label?.split(" — ")[0] ?? item.type;
 }
@@ -94,12 +121,14 @@ export function SessionBuilder({
   discoveries,
   items,
   isOpen,
+  momentSources = [],
 }: {
   sessionId: string;
   siteUrl: string;
   discoveries: Discovery[];
   items: Exercise[];
   isOpen: boolean;
+  momentSources?: { id: string; label: string }[];
 }) {
   const sorted = [...discoveries].sort((a, b) => a.position - b.position);
 
@@ -113,6 +142,7 @@ export function SessionBuilder({
           discovery={discovery}
           items={items.filter((i) => i.discovery_id === discovery.id)}
           isOpen={isOpen}
+          momentSources={momentSources}
         />
       ))}
       {!isOpen && sorted.length === 0 && (
@@ -132,15 +162,21 @@ function DiscoveryCard({
   sessionId,
   siteUrl,
   discovery,
-  items,
+  items: allDiscoveryItems,
   isOpen,
+  momentSources,
 }: {
   sessionId: string;
   siteUrl: string;
   discovery: Discovery;
   items: Exercise[];
   isOpen: boolean;
+  momentSources: { id: string; label: string }[];
 }) {
+  // The "opening moments" item is facilitator-only, so it gets its own block
+  // above the phases rather than a row inside one.
+  const items = allDiscoveryItems.filter((i) => !isPresentSettings(i));
+  const hiddenIds = hiddenFromPresent(allDiscoveryItems);
   const [name, setName] = useState(discovery.name);
   const [savingName, setSavingName] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -168,7 +204,7 @@ function DiscoveryCard({
   async function handleDelete() {
     if (
       !confirm(
-        `Delete "${discovery.name}"? Every item in it and any responses already submitted will be deleted. This can't be undone.`
+        `Move "${discovery.name}" to the Trash? You can restore it from the Trash for 24 hours, then it's deleted for good.`
       )
     ) {
       return;
@@ -194,12 +230,12 @@ function DiscoveryCard({
               onChange={(e) => setName(e.target.value)}
               onBlur={(e) => handleRename(e.target.value)}
               disabled={savingName}
-              className="min-w-0 rounded-lg border border-transparent bg-transparent px-1 font-display text-2xl outline-none focus:border-line focus:bg-white/[0.04]"
+              className="min-w-0 rounded-lg border border-transparent bg-transparent px-1 headline text-2xl outline-none focus:border-line focus:bg-white/[0.04]"
             />
           ) : (
-            <h2 className="font-display text-2xl">{discovery.name}</h2>
+            <h2 className="headline text-2xl">{discovery.name}</h2>
           )}
-          <span className="shrink-0 rounded-full border border-line px-2.5 py-1 text-xs font-semibold uppercase tracking-wide text-white/60">
+          <span className="glass-still shrink-0 rounded-lg px-2.5 py-1 text-xs font-medium uppercase tracking-wide text-white/60">
             {discovery.delivery === "async" ? "Async" : "Live"}
           </span>
         </div>
@@ -216,7 +252,7 @@ function DiscoveryCard({
       </div>
 
       {isOpen && (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-white/[0.03] px-4 py-3">
+        <div className="flex items-center justify-between gap-4 rounded-xl glass-still px-4 py-3">
           <div className="min-w-0">
             <p className="text-sm font-semibold text-white/70">
               {discovery.delivery === "async"
@@ -251,12 +287,16 @@ function DiscoveryCard({
             discoveryId={discovery.id}
             phase={phase}
             items={items.filter((i) => i.phase === phase.id)}
+            allItems={items}
             isOpen={isOpen}
+            live={discovery.delivery === "live"}
+            hiddenIds={hiddenIds}
+            sources={momentSources}
           />
         ))}
         {unassigned.length > 0 && (
           <section className={nestedCardClass}>
-            <h3 className="font-display text-lg">Unassigned</h3>
+            <h3 className="headline text-lg">Unassigned</h3>
             <ul className="flex flex-col gap-2">
               {unassigned.map((item, i) => (
                 <ItemRow
@@ -264,9 +304,13 @@ function DiscoveryCard({
                   sessionId={sessionId}
                   discoveryId={discovery.id}
                   item={item}
+                  allItems={items}
                   isFirst={i === 0}
                   isLast={i === unassigned.length - 1}
                   isOpen={isOpen}
+                  live={discovery.delivery === "live"}
+                  hiddenIds={hiddenIds}
+                  sources={momentSources}
                 />
               ))}
             </ul>
@@ -306,32 +350,30 @@ function AddDiscoveryForm({ sessionId, nextNumber }: { sessionId: string; nextNu
           name="name"
           required
           defaultValue={`Discovery ${nextNumber}`}
-          className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+          className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
         />
       </label>
       <label className="flex flex-col gap-1">
         <span className="text-xs font-semibold uppercase tracking-wide text-white/45">Delivery</span>
-        <div className="flex overflow-hidden self-start rounded-full border border-line text-sm font-semibold">
+        <div className="flex overflow-hidden self-start rounded-xl border border-line text-sm font-semibold">
           <button
             type="button"
             onClick={() => setDelivery("async")}
-            className={`px-3 py-1.5 transition ${delivery === "async" ? "bg-brand text-white" : "text-white/60 hover:text-white/85"}`}
+            className={`px-3 py-1.5 transition ${delivery === "async" ? "glass-btn" : "text-white/60 hover:text-white/85"}`}
           >
             Async — their own time
           </button>
           <button
             type="button"
             onClick={() => setDelivery("live")}
-            className={`px-3 py-1.5 transition ${delivery === "live" ? "bg-brand text-white" : "text-white/60 hover:text-white/85"}`}
+            className={`px-3 py-1.5 transition ${delivery === "live" ? "glass-btn" : "text-white/60 hover:text-white/85"}`}
           >
             Live — in the room
           </button>
         </div>
       </label>
       <div className="flex gap-2">
-        <button type="submit" className={primaryButtonClass}>
-          Add discovery
-        </button>
+        <SubmitButton className={`group ${primaryButtonClass}`}><span className="inline-flex items-center gap-3">Add discovery<ArrowIcon direction="right" /></span></SubmitButton>
         <button type="button" onClick={() => setOpen(false)} className={secondaryButtonClass}>
           Cancel
         </button>
@@ -345,22 +387,31 @@ function PhaseSection({
   discoveryId,
   phase,
   items,
+  allItems,
   isOpen,
+  live,
+  hiddenIds,
+  sources,
 }: {
   sessionId: string;
   discoveryId: string;
   phase: Phase;
   items: Exercise[];
+  allItems: Exercise[];
   isOpen: boolean;
+  live: boolean;
+  hiddenIds: Set<string>;
+  sources: { id: string; label: string }[];
 }) {
   const [adding, setAdding] = useState(false);
+  const drop = usePhaseDrop({ discoveryId, phase: phase.id, enabled: isOpen });
 
   if (!isOpen && items.length === 0) return null;
 
   return (
-    <section className={nestedCardClass}>
+    <section {...drop.props} className={`${nestedCardClass} ${drop.over ? "ring-2 ring-brand/60" : ""}`}>
       <div className="flex items-center justify-between gap-3">
-        <h3 className="font-display text-lg">
+        <h3 className="headline text-lg">
           Phase {phase.order} · {phase.label}
         </h3>
         <span className="text-xs tabular-nums text-white/40">
@@ -376,9 +427,13 @@ function PhaseSection({
               sessionId={sessionId}
               discoveryId={discoveryId}
               item={item}
+              allItems={allItems}
               isFirst={i === 0}
               isLast={i === items.length - 1}
               isOpen={isOpen}
+              live={live}
+              hiddenIds={hiddenIds}
+              sources={sources}
             />
           ))}
         </ul>
@@ -390,6 +445,7 @@ function PhaseSection({
             discoveryId={discoveryId}
             phase={phase}
             items={items}
+            allItems={allItems}
             onDone={() => setAdding(false)}
           />
         ) : (
@@ -397,6 +453,7 @@ function PhaseSection({
             + Add item
           </button>
         ))}
+      {isOpen && live && !adding && <AddFacilitatorItems discoveryId={discoveryId} phase={phase} sources={sources} />}
     </section>
   );
 }
@@ -405,19 +462,57 @@ function ItemRow({
   sessionId,
   discoveryId,
   item,
+  allItems,
   isFirst,
   isLast,
   isOpen,
+  live,
+  hiddenIds,
+  sources,
 }: {
   sessionId: string;
   discoveryId: string;
   item: Exercise;
+  allItems: Exercise[];
   isFirst: boolean;
   isLast: boolean;
   isOpen: boolean;
+  live: boolean;
+  hiddenIds: Set<string>;
+  sources: { id: string; label: string }[];
 }) {
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
+  // Optimistic while the save lands; the server value takes over after revalidation.
+  const [shownOverride, setShownOverride] = useState<boolean | null>(null);
+  const shownInPresent = shownOverride ?? !hiddenIds.has(item.id);
+  const dnd = useRowDrag({ itemId: item.id, discoveryId, phase: item.phase ?? null, enabled: isOpen && !editing });
+  const isHold = isHoldItem(item);
+  const [releasedOverride, setReleasedOverride] = useState<boolean | null>(null);
+  const released = releasedOverride ?? item.reveal_state === "revealed";
+
+  async function toggleRelease() {
+    const next = !released;
+    setReleasedOverride(next);
+    setBusy(true);
+    try {
+      await setExerciseReveal(item.id, next);
+    } catch {
+      setReleasedOverride(!next);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function toggleShown() {
+    const next = !shownInPresent;
+    setShownOverride(next);
+    try {
+      await setShownInPresent(discoveryId, item.id, next);
+    } finally {
+      setShownOverride(null);
+    }
+  }
   const isQuestion = item.type === "question";
   const isGalleryBased =
     item.type === "visual_reaction" ||
@@ -443,10 +538,36 @@ function ItemRow({
     }
   }
 
+  async function movePhase(phase: PhaseId | "") {
+    setBusy(true);
+    const formData = new FormData();
+    formData.set("exercise_id", item.id);
+    formData.set("phase", phase);
+    try {
+      await updateExercisePhase(formData);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (isFacilitatorOnly(item)) {
+    return (
+      <FacilitatorOnlyRow
+        sessionId={sessionId}
+        discoveryId={discoveryId}
+        item={item}
+        sources={sources}
+        isFirst={isFirst}
+        isLast={isLast}
+        isOpen={isOpen}
+      />
+    );
+  }
+
   if (editing && isQuestion) {
     const config = item.config as QuestionItemConfig;
     return (
-      <li className="rounded-xl border border-white/15 bg-white/[0.03] p-4">
+      <li className="rounded-xl glass-still p-4">
         <form
           action={async (formData) => {
             await updateQuestionItem(formData);
@@ -464,20 +585,25 @@ function ItemRow({
             required
             defaultValue={config.text}
             rows={2}
-            className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
           />
           <input
             type="text"
             name="help"
             placeholder="Helper text (optional)"
             defaultValue={config.help}
-            className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none"
           />
-          <QuestionFields kind={config.kind ?? "text"} defaults={config} />
+          <textarea
+            name="example"
+            rows={2}
+            placeholder={'Example answer (optional), shown as a quoted "For example" block'}
+            defaultValue={config.example}
+            className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none"
+          />
+          <QuestionFields kind={config.kind ?? "text"} defaults={config} allItems={allItems} currentItemId={item.id} poolSources={sources} />
           <div className="flex gap-2">
-            <button type="submit" className={primaryButtonClass}>
-              Save
-            </button>
+            <SubmitButton className={`group ${primaryButtonClass}`}><span className="inline-flex items-center gap-3">Save<ArrowIcon direction="right" /></span></SubmitButton>
             <button type="button" onClick={() => setEditing(false)} className={secondaryButtonClass}>
               Cancel
             </button>
@@ -487,19 +613,201 @@ function ItemRow({
     );
   }
 
+  if (editing && !isQuestion) {
+    // `phase` isn't read by any update*Exercise action - editing an item's
+    // content never touches its phase. Moving between phases is its own
+    // separate control (the phase <select> below, calling
+    // updateExercisePhase), not part of this edit form. So this fallback
+    // value is only ever wired into a create-mode hidden input that these
+    // forms skip while `exerciseId` is set - it's never actually submitted.
+    const phase = item.phase ?? "north_star";
+    const introText = item.intro_text;
+    const onDone = () => setEditing(false);
+    let form: React.ReactNode = null;
+
+    if (isPairExerciseType(item.type)) {
+      const config = item.config as PairExerciseConfig;
+      form = (
+        <PairExerciseForm
+          discoveryId={discoveryId}
+          type={item.type}
+          phase={phase}
+          title={itemLabel(item)}
+          leftPlaceholder="Left"
+          rightPlaceholder="Right"
+          exerciseId={item.id}
+          defaultPairs={config.pairs}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "keep_cut") {
+      form = (
+        <IntroOnlyEditForm
+          exerciseId={item.id}
+          defaultIntroText={introText}
+          helperText={`No other setup needed — attendees answer "one thing you couldn't lose" and "one thing that needs to go".`}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "visual_reaction") {
+      form = (
+        <VisualReactionEditForm
+          exerciseId={item.id}
+          defaultIntroText={introText}
+          config={item.config as VisualReactionConfig}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "perceptual_map") {
+      form = (
+        <PerceptualMapForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultConfig={item.config as PerceptualMapConfig}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "priority_ranking") {
+      form = (
+        <PriorityRankingForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultItems={(item.config as PriorityRankingConfig).items}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "point_allocation") {
+      const config = item.config as PointAllocationConfig;
+      form = (
+        <PointAllocationForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultItems={config.items}
+          defaultTotalPoints={config.totalPoints}
+          defaultScorecard={config.display === "scorecard"}
+          defaultSeats={config.display === "seats"}
+          defaultCardTitle={config.cardTitle}
+          defaultCardSubtitle={config.cardSubtitle}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "attendee_references") {
+      form = (
+        <AttendeeReferencesForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultMaxReferences={(item.config as AttendeeReferencesConfig).maxReferences}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (isGallerySortType(item.type)) {
+      const config = item.config as GallerySortConfig;
+      form = (
+        <GallerySortForm
+          discoveryId={discoveryId}
+          type={item.type}
+          phase={phase}
+          title={itemLabel(item)}
+          defaultBuckets={config.buckets.map((b) => b.label)}
+          items={[]}
+          exerciseId={item.id}
+          defaultExistingBuckets={config.buckets}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "colour_reaction") {
+      form = (
+        <ColourReactionForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultSwatches={(item.config as ColourReactionConfig).swatches}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (isGalleryChoiceType(item.type)) {
+      form = (
+        <GalleryChoiceForm
+          discoveryId={discoveryId}
+          type={item.type}
+          phase={phase}
+          title={itemLabel(item)}
+          showPrompt={item.type === "word_to_image_bridge"}
+          items={[]}
+          exerciseId={item.id}
+          defaultPrompt={(item.config as GalleryChoiceConfig).prompt}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "journey_stage_reaction") {
+      form = (
+        <JourneyStageReactionForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultStages={(item.config as StageReactionConfig).stages}
+          defaultWording={item.config as StageReactionConfig}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "competitive_rating_matrix") {
+      const config = item.config as CompetitiveRatingMatrixConfig;
+      form = (
+        <CompetitiveRatingMatrixForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultCompetitors={config.competitors}
+          defaultTraits={config.traits}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    } else if (item.type === "sacred_cows") {
+      form = (
+        <SacredCowsForm
+          discoveryId={discoveryId}
+          phase={phase}
+          exerciseId={item.id}
+          defaultItems={(item.config as SacredCowsConfig).items}
+          defaultIntroText={introText}
+          onDone={onDone}
+        />
+      );
+    }
+
+    return <li className="rounded-xl glass-still p-4">{form}</li>;
+  }
+
   return (
-    <li className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3">
+    <li {...dnd.rowProps} className={`relative flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl glass-still py-3 pl-10 pr-4 transition-opacity ${dnd.indicator} ${dnd.dragging ? "opacity-40" : ""}`}>
+      {isOpen && <DragHandle handleProps={dnd.handleProps} />}
       <div className="min-w-0">
-        <p className="text-xs font-semibold uppercase tracking-wide text-white/40">{itemLabel(item)}</p>
+        <p className="truncate text-xs font-semibold uppercase tracking-wide text-white/40">{itemLabel(item)}</p>
         <p className="truncate text-sm capitalize text-white/90">{itemPreview(item)}</p>
       </div>
-      <div className="flex shrink-0 items-center gap-2">
-        {isGalleryBased && imageCount === 0 && isOpen && (
+      <div className="flex max-w-full flex-wrap items-center gap-2">
+        {isGalleryBased && isOpen && (
+          // Always there for an image exercise: the first upload, and every later
+          // add, caption, reorder or remove, all happen on this page.
           <Link
             href={`/facilitator/sessions/${sessionId}/exercises/${item.id}`}
-            className="rounded-full bg-brand px-3 py-1 text-xs font-semibold text-white transition hover:bg-brand-dark"
+            className={`rounded-xl px-3 py-1 text-xs font-medium ${imageCount === 0 ? "glass-btn" : "glass text-white"}`}
           >
-            Upload images &rarr;
+            {imageCount === 0 ? "Upload images" : `Manage images (${imageCount})`} &rarr;
           </Link>
         )}
         {!isQuestion && (
@@ -538,18 +846,56 @@ function ItemRow({
             >
               ▼
             </button>
-            {isQuestion && (
-              <button
-                type="button"
-                onClick={() => setEditing(true)}
-                disabled={busy}
-                className="px-2 py-1 text-sm font-semibold text-brand hover:underline disabled:opacity-40"
-              >
-                Edit
-              </button>
-            )}
+            <select
+              value={item.phase ?? ""}
+              onChange={(e) => movePhase(e.target.value as PhaseId | "")}
+              disabled={busy}
+              aria-label="Move to phase"
+              className="rounded-lg glass-field px-2 py-1 text-xs text-white/70 outline-none disabled:opacity-40"
+            >
+              <option value="">Unassigned</option>
+              {PHASES.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              disabled={busy}
+              className="px-2 py-1 text-sm font-semibold text-brand hover:underline disabled:opacity-40"
+            >
+              Edit
+            </button>
             <DeleteExerciseButton sessionId={sessionId} exerciseId={item.id} />
           </>
+        )}
+        {live && isOpen && isHold && (
+          <button
+            type="button"
+            onClick={toggleRelease}
+            disabled={busy}
+            title="Phones wait here until you reveal the answers to the question before it (or Present moves past it). Use this to release or hold them by hand."
+            className={`ml-auto rounded-xl px-3 py-1 text-xs font-medium disabled:opacity-40 ${released ? "glass text-white/80" : "glass-btn"}`}
+          >
+            {released ? "Released. Hold again" : "Release phones now"}
+          </button>
+        )}
+        {live && isOpen && !isHold && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={shownInPresent}
+            onClick={toggleShown}
+            title="Show this item's answers in the Present deck"
+            className="ml-auto flex items-center gap-2 py-1 text-xs text-white/60 hover:text-white"
+          >
+            <span className={`h-5 w-9 shrink-0 rounded-lg border-2 p-0.5 transition ${shownInPresent ? "border-ink bg-brand" : "border-white/25 bg-white/5"}`}>
+              <span className={`block h-3 w-3 rounded-md bg-white transition-transform ${shownInPresent ? "translate-x-4" : ""}`} />
+            </span>
+            In Present
+          </button>
         )}
       </div>
     </li>
@@ -560,11 +906,13 @@ function ItemAdder({
   discoveryId,
   phase,
   items,
+  allItems,
   onDone,
 }: {
   discoveryId: string;
   phase: Phase;
   items: Exercise[];
+  allItems: Exercise[];
   onDone: () => void;
 }) {
   const [type, setType] = useState<ItemType | "">("");
@@ -583,7 +931,7 @@ function ItemAdder({
         <select
           value={type}
           onChange={(e) => setType(e.target.value as ItemType | "")}
-          className="w-full rounded-xl border border-white/15 bg-ink px-3 py-2 text-sm text-white outline-none focus:border-brand"
+          className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
         >
           <option value="">Choose…</option>
           <optgroup label="Questions">
@@ -620,20 +968,24 @@ function ItemAdder({
               name="text"
               required
               rows={2}
-              className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+              className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white outline-none"
             />
           </label>
           <input
             type="text"
             name="help"
             placeholder="Helper text (optional)"
-            className="w-full rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none"
           />
-          <QuestionFields kind={type} />
+          <textarea
+            name="example"
+            rows={2}
+            placeholder={'Example answer (optional), shown as a quoted "For example" block'}
+            className="w-full rounded-xl glass-field px-3 py-2 text-sm text-white placeholder:text-white/35 outline-none"
+          />
+          <QuestionFields kind={type} allItems={allItems} />
           <div className="flex gap-2">
-            <button type="submit" className={primaryButtonClass}>
-              Add question
-            </button>
+            <SubmitButton className={`group ${primaryButtonClass}`}><span className="inline-flex items-center gap-3">Add question<ArrowIcon direction="right" /></span></SubmitButton>
             <button type="button" onClick={onDone} className={secondaryButtonClass}>
               Cancel
             </button>
@@ -671,12 +1023,9 @@ function ItemAdder({
             you reveal.
           </p>
           <IntroTextField />
-          <button
-            type="submit"
-            className="self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-          >
-            Add exercise
-          </button>
+          <SubmitButton
+            className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+          ><span className="inline-flex items-center gap-3">Add exercise<ArrowIcon direction="right" /></span></SubmitButton>
         </form>
       )}
       {type === "visual_reaction" && !createdVisualReactionId && (
@@ -690,12 +1039,9 @@ function ItemAdder({
           <input type="hidden" name="discovery_id" value={discoveryId} />
           <input type="hidden" name="phase" value={phase.id} />
           <IntroTextField />
-          <button
-            type="submit"
-            className="self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-          >
-            Next — add images
-          </button>
+          <SubmitButton
+            className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+          ><span className="inline-flex items-center gap-3">Next — add images<ArrowIcon direction="right" /></span></SubmitButton>
         </form>
       )}
       {type === "visual_reaction" && createdVisualReactionId && (
@@ -706,10 +1052,9 @@ function ItemAdder({
           <ImageManager
             exerciseId={createdVisualReactionId}
             images={(createdVisualReaction?.config as VisualReactionConfig | undefined)?.images ?? []}
+            allowVideo
           />
-          <button type="button" onClick={onDone} className={primaryButtonClass}>
-            Done
-          </button>
+          <button type="button" onClick={onDone} className={`group ${primaryButtonClass}`}><span className="inline-flex items-center gap-3">Done<ArrowIcon direction="right" /></span></button>
         </div>
       )}
       {type === "perceptual_map" && (
@@ -776,6 +1121,9 @@ function ItemAdder({
       )}
       {type === "competitive_rating_matrix" && (
         <CompetitiveRatingMatrixForm discoveryId={discoveryId} phase={phase.id} />
+      )}
+      {type === "sacred_cows" && (
+        <SacredCowsForm discoveryId={discoveryId} phase={phase.id} />
       )}
 
       {type !== "" &&

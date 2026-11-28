@@ -1,15 +1,41 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useRef, useState } from "react";
-import { createCompetitiveRatingMatrixExercise } from "./new-exercise-actions";
+import {
+  createCompetitiveRatingMatrixExercise,
+  updateCompetitiveRatingMatrixExercise,
+} from "./new-exercise-actions";
 import { IntroTextField } from "./intro-text-field";
-import type { PhaseId } from "@/lib/types";
+import type { Competitor, PhaseId, RatingTrait } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
-export function CompetitiveRatingMatrixForm({ discoveryId, phase }: { discoveryId: string; phase: PhaseId }) {
-  const nextCompetitorId = useRef(2);
-  const [competitorRows, setCompetitorRows] = useState([0, 1]);
-  const nextTraitId = useRef(1);
-  const [traitRows, setTraitRows] = useState([0]);
+export function CompetitiveRatingMatrixForm({
+  discoveryId,
+  phase,
+  exerciseId,
+  defaultCompetitors,
+  defaultTraits,
+  defaultIntroText,
+  onDone,
+}: {
+  discoveryId: string;
+  phase: PhaseId;
+  exerciseId?: string;
+  defaultCompetitors?: Competitor[];
+  defaultTraits?: RatingTrait[];
+  defaultIntroText?: string | null;
+  onDone?: () => void;
+}) {
+  const isEditing = Boolean(exerciseId);
+  const nextCompetitorId = useRef(defaultCompetitors?.length ?? 2);
+  const [competitorRows, setCompetitorRows] = useState(
+    defaultCompetitors && defaultCompetitors.length > 0 ? defaultCompetitors.map((_, i) => i) : [0, 1]
+  );
+  const nextTraitId = useRef(defaultTraits?.length ?? 1);
+  const [traitRows, setTraitRows] = useState(
+    defaultTraits && defaultTraits.length > 0 ? defaultTraits.map((_, i) => i) : [0]
+  );
 
   function addCompetitor() {
     setCompetitorRows((r) => [...r, nextCompetitorId.current++]);
@@ -25,9 +51,23 @@ export function CompetitiveRatingMatrixForm({ discoveryId, phase }: { discoveryI
   }
 
   return (
-    <form action={createCompetitiveRatingMatrixExercise} className="flex flex-col gap-3">
-      <input type="hidden" name="discovery_id" value={discoveryId} />
-      <input type="hidden" name="phase" value={phase} />
+    <form
+      action={async (formData) => {
+        await (isEditing
+          ? updateCompetitiveRatingMatrixExercise(formData)
+          : createCompetitiveRatingMatrixExercise(formData));
+        if (isEditing) onDone?.();
+      }}
+      className="flex flex-col gap-3"
+    >
+      {isEditing ? (
+        <input type="hidden" name="exercise_id" value={exerciseId} />
+      ) : (
+        <>
+          <input type="hidden" name="discovery_id" value={discoveryId} />
+          <input type="hidden" name="phase" value={phase} />
+        </>
+      )}
       <p className="text-sm font-semibold text-white/70">Competitive Rating Matrix</p>
       <p className="text-sm text-white/50">
         Attendees rate every competitor across every trait, 1-5. Include &quot;Us&quot; as one of the
@@ -37,13 +77,16 @@ export function CompetitiveRatingMatrixForm({ discoveryId, phase }: { discoveryI
       <p className="text-xs font-semibold uppercase tracking-wide text-white/45">Competitors</p>
       {competitorRows.map((row, i) => (
         <div key={row} className="flex items-center gap-2">
+          {isEditing && (
+            <input type="hidden" name="competitor_id" value={defaultCompetitors?.[i]?.id ?? ""} />
+          )}
           <input
             type="text"
             name="competitor_name"
             placeholder={i === 0 ? "Us" : "Competitor name"}
-            defaultValue={i === 0 ? "Us" : undefined}
+            defaultValue={defaultCompetitors?.[i]?.name ?? (i === 0 ? "Us" : undefined)}
             required
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="min-w-0 flex-1 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <button
             type="button"
@@ -61,14 +104,16 @@ export function CompetitiveRatingMatrixForm({ discoveryId, phase }: { discoveryI
       </button>
 
       <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-white/45">Traits</p>
-      {traitRows.map((row) => (
+      {traitRows.map((row, i) => (
         <div key={row} className="flex items-center gap-2">
+          {isEditing && <input type="hidden" name="trait_id" value={defaultTraits?.[i]?.id ?? ""} />}
           <input
             type="text"
             name="trait_label"
             placeholder="Innovation"
             required
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultTraits?.[i]?.label}
+            className="min-w-0 flex-1 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <button
             type="button"
@@ -85,14 +130,22 @@ export function CompetitiveRatingMatrixForm({ discoveryId, phase }: { discoveryI
         + Add another trait
       </button>
 
-      <IntroTextField />
+      <IntroTextField defaultValue={defaultIntroText} />
 
-      <button
-        type="submit"
-        className="mt-2 self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-      >
-        Add exercise
-      </button>
+      <div className="mt-2 flex gap-2">
+        <SubmitButton
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">{isEditing ? "Save" : "Add exercise"}<ArrowIcon direction="right" /></span></SubmitButton>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="self-start rounded-xl glass px-4 py-2 font-semibold text-white"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

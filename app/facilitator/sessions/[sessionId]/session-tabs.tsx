@@ -27,7 +27,7 @@ export function SessionTabs({
   return (
     <div className="flex flex-col gap-8">
       <div
-        className="mx-auto inline-flex w-fit gap-2 rounded-2xl border border-line p-2"
+        className="glass-still mx-auto inline-flex w-fit gap-1.5 rounded-2xl p-1.5"
         role="tablist"
       >
         {TABS.map((t) => (
@@ -37,10 +37,8 @@ export function SessionTabs({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`rounded-xl px-8 py-3.5 text-base transition ${
-              tab === t.id
-                ? "bg-panel font-bold text-brand"
-                : "font-medium text-line hover:text-white/60"
+            className={`rounded-xl px-8 py-3 text-base font-medium transition ${
+              tab === t.id ? "glass-btn" : "text-white/60 hover:text-white"
             }`}
           >
             {t.label}

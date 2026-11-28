@@ -17,7 +17,9 @@ export type ExerciseType =
   | "word_to_image_bridge"
   | "typography_pairing"
   | "journey_stage_reaction"
-  | "competitive_rating_matrix";
+  | "competitive_rating_matrix"
+  // Added in 0011_sacred_cows.sql.
+  | "sacred_cows";
 
 // A discovery's delivery mode, fixed at creation - 'async' means answered
 // any time via its own personal link, 'live' means answered together in
@@ -87,10 +89,17 @@ export interface ImageItem {
   path: string;
   order: number;
   label?: string; // facilitator-authored caption shown alongside the image
+  mediaType?: "image" | "video"; // default "image" - "video" only ever set for visual_reaction uploads
 }
 
 export interface VisualReactionConfig {
   images: ImageItem[];
+  // Optional wording for the two buttons and the line above them, so the
+  // question can fit the exercise ("Right for EDGE" / "Feels premium").
+  // Attendee side falls back to generic defaults - see VisualReactionInput.
+  upLabel?: string;
+  downLabel?: string;
+  instruction?: string;
 }
 
 export interface VisualReactionResponsePayload {
@@ -145,6 +154,9 @@ export interface AllocationItem {
 export interface PointAllocationConfig {
   items: AllocationItem[];
   totalPoints: number; // default 100
+  display?: "scorecard" | "seats"; // "scorecard": items as stats on one trading card; "seats": the budget as a row of person icons that fill in
+  cardTitle?: string; // scorecard only: the name at the top of the card (default "Scorecard")
+  cardSubtitle?: string; // scorecard only: the small line under it, e.g. "2029 edition"
 }
 
 // One row per attendee for the whole exercise (item_key '') - every
@@ -162,16 +174,29 @@ export interface PointAllocationResponsePayload {
 // instead of `exercises.config`.
 export interface AttendeeReferencesConfig {
   maxReferences: number; // default 3
+  allowSkip?: boolean;
 }
 
+// A reference is an uploaded image (`url` + `path`), a pasted web link
+// (`link`), or both. `link` is always an http(s) URL - the attendee side
+// normalizes it, and the facilitator panel refuses to render anything else
+// as a clickable href. `why` can be typed or spoken - same allowAudio
+// pattern as a text question, `audio` holding the uploaded voice note when
+// they spoke it (both can be present if they later add typed context too).
 export interface AttendeeReference {
-  url: string;
-  path: string; // bucket-relative Storage path, same url/path split as ImageItem
+  url?: string;
+  path?: string; // bucket-relative Storage path, same url/path split as ImageItem
+  link?: string;
+  // Typed when the answer is a name ("Web Summit") rather than a web link.
+  name?: string;
   why: string;
+  audio?: AudioNote;
 }
 
 export interface AttendeeReferencesResponsePayload {
   references: AttendeeReference[];
+  // Someone chose to skip: no references, and that's a real answer.
+  skipped?: boolean;
 }
 
 export interface GallerySortBucket {
@@ -233,6 +258,11 @@ export interface StageItem {
 // cards instead of images - no gallery needed.
 export interface StageReactionConfig {
   stages: StageItem[];
+  // Optional wording for the two buttons and the line above them (same idea
+  // as VisualReactionConfig) - blank falls back to a neutral Yes / No.
+  upLabel?: string;
+  downLabel?: string;
+  instruction?: string;
 }
 
 // One row per attendee per stage. Uses the generic `itemId` key (not
@@ -263,6 +293,28 @@ export interface CompetitiveRatingMatrixResponsePayload {
   ratings: { competitorId: string; traitId: string; value: number }[];
 }
 
+export interface SacredCowItem {
+  id: string;
+  label: string;
+}
+
+// Facilitator lists the client's *current* brand elements (existing logo,
+// tagline, colour, mascot, whatever they already have) - fixed Keep/
+// Flexible/Kill verdicts, not facilitator-editable buckets like
+// GallerySortConfig, since the three-way tag is the whole point of this
+// tool rather than a theme it's applied to.
+export interface SacredCowsConfig {
+  items: SacredCowItem[];
+}
+
+// One row per attendee per item (item_key from the generic `itemId` key,
+// same reasoning as StageReactionResponsePayload - these are text items,
+// not images, so `imageId` would be the wrong key name).
+export interface SacredCowsResponsePayload {
+  itemId: string;
+  verdict: "keep" | "flexible" | "kill";
+}
+
 // A question renders as a plain textarea unless `kind` says otherwise.
 // Every field below `text` is optional so pre-typed configs (`{id,text}`
 // only, e.g. supabase/seed.sql) keep parsing and rendering exactly as
@@ -274,7 +326,15 @@ export type QuestionnaireQuestionKind =
   | "scales" // a labelled grid of 1-5 selectors, one per `rows` entry
   | "ranking" // reorder `items` most-important-first
   | "fill" // fill-in-the-blank: `template` sentence with `___` blanks, repeated `count` times
-  | "wordbank"; // tap-to-pick word chips into one or more capped groups
+  | "wordbank" // tap-to-pick word chips into one or more capped groups
+  | "rivals" // up to `slots` ranked rivals, each a name plus what makes them a threat
+  | "moments" // facilitator-only: opening moments pulled from a pre-discovery, shown first in Present
+  | "present_settings" // facilitator-only: which items to leave out of the Present deck
+  | "agreed" // facilitator-only: a step in Present where the facilitator records the sentence the room agreed
+  | "wall" // Write & Vote: everyone writes short ideas, the room votes on the shuffled, anonymous wall
+  | "predict" // "Predict the room": guess how the room will answer another exercise before the reveal
+  | "hold" // a hold screen the facilitator drops between questions: phones wait there until the room is released
+  | "personality"; // a personality profile built from a pre-discovery's word pairs and feelings ranking, which the room adjusts
 
 export interface QuestionnaireScaleRow {
   id: string;
@@ -302,6 +362,7 @@ export interface QuestionnaireWordGroup {
 export interface QuestionItemConfig {
   text: string;
   help?: string; // small helper line under the question
+  example?: string; // a sample answer, shown as a quoted "For example" block under the helper line
   kind?: QuestionnaireQuestionKind; // default "text"
   options?: string[]; // kind "choice"
   allowNote?: boolean; // kind "choice" | "scale" - adds an optional "why" field
@@ -313,11 +374,36 @@ export interface QuestionItemConfig {
   items?: QuestionnaireRankItem[]; // kind "ranking"
   template?: string; // kind "fill" - sentence with `___` marking each blank
   count?: number; // kind "fill" - how many copies of the sentence to fill in (default 1)
+  slots?: number; // kind "rivals" - how many ranked rival slots (default 3)
+  sourceDiscoveryId?: string; // kind "moments" - the pre-discovery the moments are found in
+  moments?: { id: string; include: boolean }[]; // kind "moments" - the facilitator's kept / dropped, in order
+  hidden?: string[]; // kind "present_settings" - exercise ids left out of the Present deck
+  focusExerciseIds?: string[]; // kind "moments" - only show moments about these source questions
+  agreed?: string; // kind "agreed" - the sentence the room settled on
+  pairExerciseId?: string; // kind "personality" - the word-pair exercise (e.g. Familiar or Fresh) the profile's dials come from
+  feelingsExerciseId?: string; // kind "personality" - the priority ranking of feelings the profile's aspirations come from
+  summary?: string; // kind "personality" - the facilitator's edited summary line (otherwise one is written from the numbers)
+  kept?: string[]; // kind "personality" - added traits the facilitator chose to keep
+  showAnswersFrom?: string; // kind "wall" - id of an earlier question whose answers float on screen while people write
   blankWidth?: "sm" | "lg"; // kind "fill" - "lg" = a phrase-width blank (default "sm", a word)
   blankWidths?: ("sm" | "lg")[]; // kind "fill" - per-blank width; overrides blankWidth
+  layout?: "inline" | "stacked"; // kind "fill" - stacked puts each blank on its own full-width row, labelled by the words before it
   wordOptions?: string[]; // kind "wordbank" - suggested chips (shared by all groups)
   wordGroups?: QuestionnaireWordGroup[]; // kind "wordbank"
   allowCustom?: boolean; // kind "wordbank" - allow typing a word not in the bank
+  skipDepthNudge?: boolean; // kind "text" - the intended answer is naturally short (e.g. yes/no); don't prompt for more detail
+  otherPrompt?: string; // kind "choice" - placeholder for the box that opens when an "Other" / "Something else" option is picked (default "Please tell us more")
+  allowAudio?: boolean; // kind "text" - also offers a "record a voice note" option alongside typing
+  allowSkip?: boolean; // kind "text" - shows a Skip button beside Continue for anyone with nothing to add; records "(skipped)" rather than requiring an answer
+  maxIdeas?: number; // kind "wall" - most ideas one person can write (default 3)
+  votesEach?: number; // kind "wall" - votes each person gets (default 3)
+  ranked?: boolean; // kind "wall" - votes are ranked picks: 1st choice scores votesEach points, 2nd one fewer, and so on
+  blanks?: string[]; // kind "wall" - each idea is typed into these fill-in-the-blank parts, e.g. ["Rivals believe", "EDGE believes"]
+  pool?: { id: string; text: string; tone?: string }[]; // kind "wall" - a fixed set of lines (curated from earlier answers) the room votes on, shown as posters, each optionally tagged with a one-word tone; no writing stage
+  poolSourceId?: string; // kind "wall" - the earlier question the pool was picked from (so the picker reopens on it)
+  stage?: "write" | "vote" | "results"; // kind "wall" - which part the room is on; the facilitator moves it along
+  targetExerciseId?: string; // kind "predict" - the exercise whose result people guess
+  referenceExerciseId?: string; // kind "text" - shows a "view the list" toggle pulling live items from a priority_ranking exercise or ranking-kind question elsewhere in this discovery, so the reference stays in sync if that list is ever edited
 }
 
 // Legacy shape only - pre-unification bundled `type: "questionnaire"`
@@ -350,6 +436,18 @@ export interface QuestionItemResponsePayload {
   order?: string[]; // kind "ranking" - item ids, most important first
   fills?: string[][]; // kind "fill" - [sentenceIndex][blankIndex]
   words?: Record<string, string[]>; // kind "wordbank" - groupId -> chosen words
+  rivals?: { name: string; threat: string }[]; // kind "rivals" - most threatening first
+  audio?: AudioNote; // kind "text" with allowAudio - an optional recorded voice note
+}
+
+// A voice note an attendee recorded for a text question. Stored in the
+// `attendee-references` bucket (same anon-insert policy as their reference
+// images), so cleanup sweeps `payload.audio.path` along with the reference
+// image paths - see attendeeReferencePaths in facilitator/actions.ts.
+export interface AudioNote {
+  url: string;
+  path: string; // bucket-relative Storage path
+  seconds: number;
 }
 
 // Legacy shape only - see QuestionnaireQuestion.

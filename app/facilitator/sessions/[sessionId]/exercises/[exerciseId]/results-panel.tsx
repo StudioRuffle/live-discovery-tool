@@ -56,19 +56,30 @@ export function ResultsPanel({
 
           return (
             <div key={pair.id} className="flex flex-col gap-2">
-              <div className="font-display flex items-baseline justify-between text-5xl">
+              <div className="flex items-baseline justify-between gap-4 text-3xl font-medium leading-tight">
                 <span>{pair.left}</span>
                 <span>{pair.right}</span>
               </div>
-              <div className="flex h-16 w-full overflow-hidden rounded-lg bg-ink-light text-2xl font-semibold">
+              {/* Each count sits at the OUTER end of its own segment, under
+                  the word it belongs to - not against the divider in the
+                  middle, where it read as belonging to the other word.
+                  Padding and a min-width only apply to a segment that has
+                  votes, so a zero-vote side collapses to nothing instead of
+                  leaving a padding-sized sliver, and a tiny share still has
+                  room for its digit. */}
+              <div className="flex h-16 w-full overflow-hidden rounded-xl bg-white/[0.06] text-2xl font-semibold">
                 <div
-                  className="flex items-center justify-end bg-brand pr-3 text-white transition-all duration-500"
+                  className={`flex items-center justify-start overflow-hidden bg-brand text-white transition-all duration-500 ${
+                    c.left > 0 ? "min-w-10 pl-3" : ""
+                  }`}
                   style={{ width: `${leftPct}%` }}
                 >
                   {c.left > 0 && c.left}
                 </div>
                 <div
-                  className="flex items-center justify-start bg-cream pl-3 text-ink transition-all duration-500"
+                  className={`flex items-center justify-end overflow-hidden bg-cream text-ink transition-all duration-500 ${
+                    c.right > 0 ? "min-w-10 pr-3" : ""
+                  }`}
                   style={{ width: `${100 - leftPct}%` }}
                 >
                   {c.right > 0 && c.right}
@@ -88,8 +99,14 @@ export function ResultsPanel({
               className="rounded-lg bg-black/20 px-5 py-3 text-xl"
             >
               <span className="mr-2 text-white/50">
-                {pairsById.current.get(n.pairId)?.left} /{" "}
-                {pairsById.current.get(n.pairId)?.right}:
+                {n.pairId === "" ? (
+                  "All pairs:"
+                ) : (
+                  <>
+                    {pairsById.current.get(n.pairId)?.left} /{" "}
+                    {pairsById.current.get(n.pairId)?.right}:
+                  </>
+                )}
               </span>
               {n.note}
             </div>

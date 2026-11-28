@@ -19,28 +19,28 @@ export const PHASES: Phase[] = [
     order: 1,
     label: "North Star",
     emoji: "/brand/emoji/rocket_3.png",
-    body: "Every event is aiming at something. This section is about naming the ambition behind this one - not the agenda, the actual reason it exists.",
+    body: "Before we design anything, we need to know what success actually looks like for this event. Everything else points back to that.",
   },
   {
     id: "who_you_are",
     order: 2,
     label: "Who You Are",
     emoji: "/brand/emoji/speech-bubble_3.png",
-    body: "What kind of room is this? Picture someone walking into the event for the first time - what do they feel? This section defines the event's personality.",
+    body: "This is about the personality of the room, how you want someone to feel the moment they walk in. It's what gives the event a distinct character instead of feeling like any other conference.",
   },
   {
     id: "what_you_believe",
     order: 3,
     label: "What You Believe",
     emoji: "/brand/emoji/heart_3.png",
-    body: "What does this event stand for that others in the same space don't? A real belief has consequences - it decides who gets the spotlight, and what's spoken about.",
+    body: "Every event worth remembering stands for something specific. These questions find the belief that sets EDGE apart from other channel events.",
   },
   {
     id: "how_you_show_up",
     order: 4,
     label: "How You Show Up",
     emoji: "/brand/emoji/magnifying-glass_3.png",
-    body: "What does all of this actually look like on the day? This section turns the big decisions into the physical, walk-the-floor details someone will actually see, touch, and feel.",
+    body: "This is what it all looks like on the day: the brand visuals. Everything from the earlier sections, brought to life.",
   },
 ];
 

@@ -1,19 +1,33 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useRef, useState } from "react";
-import { createPerceptualMapExercise } from "../../actions";
+import { createPerceptualMapExercise, updatePerceptualMapExercise } from "../../actions";
 import { IntroTextField } from "./intro-text-field";
-import type { PhaseId } from "@/lib/types";
+import type { Competitor, PerceptualMapConfig, PhaseId } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
 export function PerceptualMapForm({
   discoveryId,
   phase,
+  exerciseId,
+  defaultConfig,
+  defaultIntroText,
+  onDone,
 }: {
   discoveryId: string;
   phase: PhaseId;
+  exerciseId?: string;
+  defaultConfig?: PerceptualMapConfig;
+  defaultIntroText?: string | null;
+  onDone?: () => void;
 }) {
-  const nextId = useRef(1);
-  const [rows, setRows] = useState([0]);
+  const isEditing = Boolean(exerciseId);
+  const defaultCompetitors = defaultConfig?.competitors;
+  const nextId = useRef(defaultCompetitors?.length ?? 1);
+  const [rows, setRows] = useState(
+    defaultCompetitors && defaultCompetitors.length > 0 ? defaultCompetitors.map((_, i) => i) : [0]
+  );
 
   function addRow() {
     setRows((r) => [...r, nextId.current++]);
@@ -24,9 +38,21 @@ export function PerceptualMapForm({
   }
 
   return (
-    <form action={createPerceptualMapExercise} className="flex flex-col gap-3">
-      <input type="hidden" name="discovery_id" value={discoveryId} />
-      <input type="hidden" name="phase" value={phase} />
+    <form
+      action={async (formData) => {
+        await (isEditing ? updatePerceptualMapExercise(formData) : createPerceptualMapExercise(formData));
+        if (isEditing) onDone?.();
+      }}
+      className="flex flex-col gap-3"
+    >
+      {isEditing ? (
+        <input type="hidden" name="exercise_id" value={exerciseId} />
+      ) : (
+        <>
+          <input type="hidden" name="discovery_id" value={discoveryId} />
+          <input type="hidden" name="phase" value={phase} />
+        </>
+      )}
       <p className="text-sm font-semibold text-white/70">Perceptual Map</p>
 
       <div className="flex flex-col gap-2 sm:flex-row">
@@ -36,7 +62,8 @@ export function PerceptualMapForm({
             name="x_left"
             placeholder="Legacy"
             required
-            className="w-full min-w-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultConfig?.xAxis.left}
+            className="w-full min-w-0 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <span className="text-white/30">↔</span>
           <input
@@ -44,7 +71,8 @@ export function PerceptualMapForm({
             name="x_right"
             placeholder="Emerging"
             required
-            className="w-full min-w-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultConfig?.xAxis.right}
+            className="w-full min-w-0 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
         </div>
         <div className="flex min-w-0 flex-1 items-center gap-2">
@@ -53,7 +81,8 @@ export function PerceptualMapForm({
             name="y_bottom"
             placeholder="Regional"
             required
-            className="w-full min-w-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultConfig?.yAxis.bottom}
+            className="w-full min-w-0 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <span className="text-white/30">↕</span>
           <input
@@ -61,20 +90,25 @@ export function PerceptualMapForm({
             name="y_top"
             placeholder="National"
             required
-            className="w-full min-w-0 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultConfig?.yAxis.top}
+            className="w-full min-w-0 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
         </div>
       </div>
 
       <p className="text-sm font-semibold text-white/70">Competitors</p>
-      {rows.map((row) => (
+      {rows.map((row, i) => (
         <div key={row} className="flex items-center gap-2">
+          {isEditing && (
+            <input type="hidden" name="competitor_id" value={(defaultCompetitors?.[i] as Competitor)?.id ?? ""} />
+          )}
           <input
             type="text"
             name="competitor_name"
             placeholder="Competitor name"
             required
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={defaultCompetitors?.[i]?.name}
+            className="min-w-0 flex-1 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <button
             type="button"
@@ -95,14 +129,22 @@ export function PerceptualMapForm({
         + Add another competitor
       </button>
 
-      <IntroTextField />
+      <IntroTextField defaultValue={defaultIntroText} hintDefault="Drag each name onto the map to show where it sits today." />
 
-      <button
-        type="submit"
-        className="mt-2 self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-      >
-        Add exercise
-      </button>
+      <div className="mt-2 flex gap-2">
+        <SubmitButton
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">{isEditing ? "Save" : "Add exercise"}<ArrowIcon direction="right" /></span></SubmitButton>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="self-start rounded-xl glass px-4 py-2 font-semibold text-white"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

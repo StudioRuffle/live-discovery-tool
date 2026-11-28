@@ -1,8 +1,11 @@
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Client } from "@/lib/types";
 import { createClientRecord } from "./actions";
 import { ClientsList } from "./clients-list";
+import { SubmitButton } from "@/components/submit-button";
+import { countTrash } from "@/lib/trash";
 
 // PIN-gated live dashboard - never statically prerender it. (Also sidesteps
 // Netlify not exposing --secret env vars at build time, which would break
@@ -29,13 +32,20 @@ export default async function FacilitatorHome() {
         .limit(RECENT_DISCOVERIES_LIMIT),
     ]);
 
+  const trashCount = await countTrash().catch(() => 0);
+
   if (error) throw new Error(error.message);
   if (recentError) throw new Error(recentError.message);
 
   return (
-    <main className="relative min-h-screen bg-ink px-8 pb-16 pt-20 text-white">
+    <main className="relative min-h-screen px-8 pb-16 pt-20 text-white">
       <div className="relative z-10 mx-auto flex w-full max-w-2xl flex-col gap-10">
-        <h1 className="font-display text-4xl">Clients</h1>
+        <div className="flex items-baseline justify-between gap-4">
+          <h1 className="headline text-4xl">Clients</h1>
+          <Link href="/facilitator/trash" className="text-sm text-white/50 hover:text-white">
+            Trash{trashCount > 0 ? ` (${trashCount})` : ""}
+          </Link>
+        </div>
 
         <form action={createClientRecord} className="flex gap-2">
           <input
@@ -43,14 +53,11 @@ export default async function FacilitatorHome() {
             name="name"
             placeholder="New client name"
             required
-            className="flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-4 py-2.5 text-white placeholder:text-white/40 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="flex-1 rounded-xl glass-field px-4 py-2.5 text-white placeholder:text-white/40 outline-none"
           />
-          <button
-            type="submit"
-            className="rounded-xl bg-brand px-5 py-2.5 font-semibold text-white transition hover:bg-brand-dark"
-          >
-            Add New Client
-          </button>
+          <SubmitButton
+            className="group rounded-xl glass-btn px-5 py-2.5 font-medium"
+          ><span className="inline-flex items-center gap-3">Add New Client<ArrowIcon direction="right" /></span></SubmitButton>
         </form>
 
         {recentSessions && recentSessions.length > 0 && (
@@ -63,7 +70,7 @@ export default async function FacilitatorHome() {
                 <li key={session.id}>
                   <Link
                     href={`/facilitator/sessions/${session.id}`}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/15 bg-white/[0.03] px-4 py-3 transition hover:border-white/30 hover:bg-white/[0.06]"
+                    className="flex items-center justify-between gap-3 rounded-xl glass px-4 py-3"
                   >
                     <span className="min-w-0 truncate">
                       <span className="font-semibold">{session.name}</span>

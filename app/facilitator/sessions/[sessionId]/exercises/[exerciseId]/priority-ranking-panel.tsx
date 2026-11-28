@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { PriorityRankingConfig } from "@/lib/types";
+import { responseCount } from "@/lib/plural";
 
 interface RankingResultsResponse {
   scores: Record<string, number>;
@@ -51,7 +52,7 @@ export function PriorityRankingPanel({
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <p className="text-lg text-white/60">{results?.respondents ?? 0} responses</p>
+      <p className="text-lg text-white/60">{responseCount(results?.respondents ?? 0)}</p>
 
       <div className="flex flex-col gap-4">
         {ranked.map((item, index) => {
@@ -64,8 +65,8 @@ export function PriorityRankingPanel({
                 #{index + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <div className="mb-1 truncate font-display text-2xl">{item.label}</div>
-                <div className="h-10 w-full overflow-hidden rounded-lg bg-ink-light">
+                <div className="mb-1.5 text-lg font-medium leading-snug">{item.label}</div>
+                <div className="h-10 w-full overflow-hidden rounded-xl bg-white/[0.06]">
                   <div
                     className="flex h-full items-center justify-end bg-brand pr-3 text-lg font-semibold text-white transition-all duration-500"
                     style={{ width: `${widthPct}%` }}

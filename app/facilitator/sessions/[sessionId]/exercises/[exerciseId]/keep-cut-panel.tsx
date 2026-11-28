@@ -1,7 +1,9 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useEffect, useState } from "react";
 import { revealExercise } from "@/app/facilitator/actions";
+import { responseCount } from "@/lib/plural";
 
 interface KeepCutResult {
   revealed: boolean;
@@ -68,17 +70,15 @@ export function KeepCutPanel({ exerciseId }: { exerciseId: string }) {
         <button
           onClick={handleReveal}
           disabled={revealing}
-          className="rounded-lg bg-brand px-8 py-4 text-2xl font-bold text-white hover:bg-brand-dark disabled:opacity-50"
-        >
-          {revealing ? "Revealing…" : "Reveal"}
-        </button>
+          className="group rounded-xl glass-btn px-8 py-4 text-2xl font-medium disabled:opacity-50"
+        ><span className="inline-flex items-center gap-3">{revealing ? "Revealing…" : "Reveal"}<ArrowIcon direction="right" /></span></button>
       </div>
     );
   }
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
-      <p className="text-xl text-white/60">{result.submittedCount} responses</p>
+      <p className="text-xl text-white/60">{responseCount(result.submittedCount)}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {result.responses?.map((r) => (
           <div key={r.id} className="rounded-lg bg-black/20 px-5 py-4">

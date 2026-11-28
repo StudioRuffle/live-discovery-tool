@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site-config";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createPublicClient } from "@/lib/supabase/public";
@@ -22,7 +23,7 @@ export async function generateMetadata({
 
   const title = `${session.name} — Welcome`;
   const description = "Welcome to the session.";
-  const url = `https://live-discovery-tool.netlify.app/present/${sessionId}`;
+  const url = `${SITE_URL}/present/${sessionId}`;
   return {
     title,
     description,

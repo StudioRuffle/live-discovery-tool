@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CompetitiveRatingMatrixConfig } from "@/lib/types";
+import { responseCount } from "@/lib/plural";
 
 interface MatrixResultsResponse {
   averages: Record<string, number>;
@@ -47,7 +48,7 @@ export function CompetitiveRatingMatrixPanel({
 
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4 overflow-x-auto">
-      <p className="text-lg text-white/60">{results?.respondents ?? 0} responses</p>
+      <p className="text-lg text-white/60">{responseCount(results?.respondents ?? 0)}</p>
       <table className="min-w-full border-separate border-spacing-y-2 text-left">
         <thead>
           <tr>

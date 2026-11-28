@@ -12,6 +12,7 @@ import {
   type PointAllocationConfig,
   type PriorityRankingConfig,
   type QuestionItemConfig,
+  type SacredCowsConfig,
   type StageReactionConfig,
   type VisualReactionConfig,
 } from "@/lib/types";
@@ -28,6 +29,10 @@ import { GalleryChoicePanel } from "./exercises/[exerciseId]/gallery-choice-pane
 import { ColourReactionPanel } from "./exercises/[exerciseId]/colour-reaction-panel";
 import { JourneyStagePanel } from "./exercises/[exerciseId]/journey-stage-panel";
 import { CompetitiveRatingMatrixPanel } from "./exercises/[exerciseId]/competitive-rating-matrix-panel";
+import { SacredCowsPanel } from "./exercises/[exerciseId]/sacred-cows-panel";
+import { WallPanel } from "@/components/live/wall-panel";
+import { PredictPanel } from "@/components/live/predict-panel";
+import { PersonalityPanel } from "@/components/live/personality-panel";
 
 // The type -> results-panel dispatch, extracted from
 // exercises/[exerciseId]/page.tsx so both that standalone page and the
@@ -37,8 +42,15 @@ import { CompetitiveRatingMatrixPanel } from "./exercises/[exerciseId]/competiti
 // `questionnaire` type (pre-unification bundled exercise, superseded by
 // individual `question` rows) - callers needing those handle them
 // separately.
-export function ExercisePanelSwitch({ exercise }: { exercise: Exercise }) {
+export function ExercisePanelSwitch({ exercise, siblings }: { exercise: Exercise; siblings?: Exercise[] }) {
   if (exercise.type === "question") {
+    const kind = (exercise.config as QuestionItemConfig).kind;
+    if (kind === "wall") return <WallPanel exerciseId={exercise.id} config={exercise.config as QuestionItemConfig} />;
+    if (kind === "personality") return <PersonalityPanel exercise={exercise} />;
+    if (kind === "predict") {
+      const target = siblings?.find((i) => i.id === (exercise.config as QuestionItemConfig).targetExerciseId);
+      return <PredictPanel exercise={exercise} target={target} />;
+    }
     return (
       <QuestionResultPanel exerciseId={exercise.id} config={exercise.config as QuestionItemConfig} />
     );
@@ -105,6 +117,8 @@ export function ExercisePanelSwitch({ exercise }: { exercise: Exercise }) {
       <JourneyStagePanel
         exerciseId={exercise.id}
         stages={(exercise.config as StageReactionConfig).stages ?? []}
+        upLabel={(exercise.config as StageReactionConfig).upLabel}
+        downLabel={(exercise.config as StageReactionConfig).downLabel}
       />
     );
   }
@@ -114,6 +128,11 @@ export function ExercisePanelSwitch({ exercise }: { exercise: Exercise }) {
         exerciseId={exercise.id}
         config={exercise.config as CompetitiveRatingMatrixConfig}
       />
+    );
+  }
+  if (exercise.type === "sacred_cows") {
+    return (
+      <SacredCowsPanel exerciseId={exercise.id} items={(exercise.config as SacredCowsConfig).items ?? []} />
     );
   }
   return <p className="text-white/50">Results view for &quot;{exercise.type}&quot; isn&apos;t built yet.</p>;

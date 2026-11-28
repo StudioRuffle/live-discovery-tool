@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-const SITE_URL = "https://live-discovery-tool.netlify.app";
-
 // Email clients don't unfurl Open Graph tags into a rich card the way
 // WhatsApp/Slack/etc. do - a pasted link is just a plain hyperlink. This
 // copies a small ready-made HTML block (branded image + fallback text
@@ -29,7 +27,7 @@ export function CopyEmailButton({
     // would otherwise keep showing whatever got cached the first time
     // anyone pasted it. A cache-busting query param makes every copy a URL
     // the proxy has never seen, forcing a fresh fetch.
-    const imageUrl = `${SITE_URL}/email-image/${kind}?v=${Date.now()}`;
+    const imageUrl = `${window.location.origin}/email-image/${kind}?v=${Date.now()}`;
     const html = `
       <a href="${url}" style="text-decoration:none;">
         <img src="${imageUrl}" alt="${alt}" width="600" style="display:block;border:0;border-radius:12px;max-width:100%;height:auto;" />

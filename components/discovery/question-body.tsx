@@ -1,7 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
-import { blankSize, fillShape, scaleNumbers, type Draft } from "@/lib/question-logic";
+import { focusOnDesktop } from "./focus-on-desktop";
+import { useId, useMemo, useRef, useState } from "react";
+import { AudioRecorder, type AudioClip } from "./audio-recorder";
+import { OptionLabel } from "./option-label";
+import { CollapsePair } from "./collapse-pair";
+import { Reveal } from "./reveal";
+import { blankSize, fillShape, isOtherOption, scaleNumbers, type Draft } from "@/lib/question-logic";
 import type {
   QuestionItemConfig,
   QuestionnaireRankItem,
@@ -25,6 +30,8 @@ function RankingInput({
   const labelById = useMemo(() => new Map(items.map((i) => [i.id, i.label])), [items]);
   const rowRefs = useRef(new Map<string, HTMLLIElement>());
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  // Spoken (not shown) confirmation of where an item ended up.
+  const [announcement, setAnnouncement] = useState("");
 
   function move(index: number, dir: -1 | 1) {
     const swap = index + dir;
@@ -32,6 +39,7 @@ function RankingInput({
     const next = [...order];
     [next[index], next[swap]] = [next[swap], next[index]];
     onChange(next);
+    setAnnouncement(`${labelById.get(order[index])} moved to position ${swap + 1} of ${order.length}`);
   }
 
   function handlePointerDown(e: React.PointerEvent, id: string) {
@@ -69,9 +77,16 @@ function RankingInput({
       e.currentTarget.releasePointerCapture(e.pointerId);
     }
     setDraggingId(null);
+    if (draggingId) {
+      setAnnouncement(`${labelById.get(draggingId)} placed at position ${order.indexOf(draggingId) + 1} of ${order.length}`);
+    }
   }
 
   return (
+    <>
+    <p role="status" aria-live="polite" className="sr-only">
+      {announcement}
+    </p>
     <ol className="flex flex-col gap-2">
       {order.map((id, index) => {
         const label = labelById.get(id);
@@ -84,13 +99,14 @@ function RankingInput({
               if (el) rowRefs.current.set(id, el);
               else rowRefs.current.delete(id);
             }}
-            className={`flex select-none items-center gap-2 rounded-xl border-2 px-2.5 py-3 ${
-              dragging ? "border-brand bg-white/[0.09]" : "border-line bg-white/[0.05]"
+            className={`flex select-none items-center gap-2 rounded-2xl border px-2.5 py-3 ${
+              dragging ? "border-brand bg-white/[0.12]" : "glass"
             }`}
           >
             <button
               type="button"
-              aria-label="Drag to reorder"
+              aria-hidden="true"
+              tabIndex={-1}
               onPointerDown={(e) => handlePointerDown(e, id)}
               onPointerMove={(e) => handlePointerMove(e, id)}
               onPointerUp={endDrag}
@@ -106,7 +122,7 @@ function RankingInput({
                 <circle cx="9" cy="15" r="1.5" />
               </svg>
             </button>
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-bold text-brand tabular-nums">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-brand/10 text-xs font-bold text-brand tabular-nums">
               {index + 1}
             </span>
             <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">{label}</span>
@@ -114,18 +130,18 @@ function RankingInput({
               <button
                 type="button"
                 onClick={() => move(index, -1)}
-                disabled={index === 0}
-                aria-label="Move up"
-                className="px-2 py-0.5 text-lg leading-none text-white/50 hover:text-brand disabled:opacity-20"
+                aria-disabled={index === 0}
+                aria-label={`Move ${label} up`}
+                className="px-2 py-0.5 text-lg leading-none text-white/50 hover:text-brand aria-disabled:opacity-20 aria-disabled:hover:text-white/50"
               >
                 ▲
               </button>
               <button
                 type="button"
                 onClick={() => move(index, 1)}
-                disabled={index === order.length - 1}
-                aria-label="Move down"
-                className="px-2 py-0.5 text-lg leading-none text-white/50 hover:text-brand disabled:opacity-20"
+                aria-disabled={index === order.length - 1}
+                aria-label={`Move ${label} down`}
+                className="px-2 py-0.5 text-lg leading-none text-white/50 hover:text-brand aria-disabled:opacity-20 aria-disabled:hover:text-white/50"
               >
                 ▼
               </button>
@@ -134,6 +150,7 @@ function RankingInput({
         );
       })}
     </ol>
+    </>
   );
 }
 
@@ -154,6 +171,7 @@ function WordBankInput({
   onChange: (v: Record<string, string[]>) => void;
 }) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const idBase = useId();
 
   function toggle(gid: string, word: string, max: number) {
     const cur = value[gid] ?? [];
@@ -181,12 +199,12 @@ function WordBankInput({
         return (
           <div key={g.id} className="flex flex-col gap-2">
             <div className="flex items-baseline justify-between gap-3">
-              <span className="text-sm font-medium text-white/80">{g.label}</span>
+              <span id={`${idBase}-${g.id}`} className="text-sm font-medium text-white/80">{g.label}</span>
               <span className="text-xs tabular-nums text-white/45">
                 {chosen.length}/{g.max}
               </span>
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <div role="group" aria-labelledby={`${idBase}-${g.id}`} className="flex flex-wrap gap-1.5">
               {[...bank, ...extras].map((word) => {
                 const on = chosen.includes(word);
                 return (
@@ -196,12 +214,12 @@ function WordBankInput({
                     aria-pressed={on}
                     onClick={() => toggle(g.id, word, g.max)}
                     disabled={!on && full}
-                    className={`rounded-full border px-3 py-1.5 text-sm transition ${
+                    className={`rounded-xl border px-4 py-2 text-sm transition motion-safe:active:scale-95 ${
                       on
-                        ? "border-brand bg-brand font-semibold text-white"
+                        ? "select-pop glass-on font-medium"
                         : full
                           ? "border-white/12 text-white/30"
-                          : "border-white/25 bg-white/[0.04] text-white/80 hover:border-white/50"
+                          : "glass text-white/85"
                     }`}
                   >
                     {word}
@@ -223,7 +241,7 @@ function WordBankInput({
                   placeholder="+ add"
                   maxLength={24}
                   aria-label={`Add a word to "${g.label}"`}
-                  className="w-24 rounded-full border border-dashed border-white/30 bg-transparent px-3 py-1.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-brand"
+                  className="w-24 rounded-xl border border-dashed border-white/30 bg-transparent px-3 py-1.5 text-sm text-white placeholder:text-white/35 outline-none focus:border-brand"
                 />
               )}
             </div>
@@ -234,67 +252,198 @@ function WordBankInput({
   );
 }
 
+// A collapsed-by-default "View the N ___" disclosure showing a reference
+// list pulled live from another exercise (see referenceExerciseId on
+// QuestionItemConfig) - collapsed so it doesn't crowd the question by
+// default, expandable for anyone who's forgotten what the list said.
+function ReferenceListToggle({ items }: { items: { id: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="glass-still w-full rounded-2xl">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="flex w-full items-center justify-between px-3.5 py-2.5 text-sm font-semibold text-brand"
+      >
+        {open ? "Hide" : "View"} the {items.length} direction{items.length === 1 ? "" : "s"}
+        <span className="text-xs">{open ? "▲" : "▼"}</span>
+      </button>
+      {open && (
+        <ol className="flex flex-col gap-2 border-t border-white/10 px-3.5 py-3">
+          {items.map((item, i) => (
+            <li key={item.id} className="flex gap-2 text-sm text-white/80">
+              <span className="shrink-0 text-white/50">{i + 1}.</span>
+              <span className="min-w-0 flex-1">
+                <OptionLabel
+                  label={item.label}
+                  titleClassName="text-sm font-semibold leading-snug text-white"
+                  detailClassName="mt-0.5 text-xs font-normal leading-snug text-white/60"
+                />
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 // Renders just the answer input for one question - whichever `kind` it is.
 // Shared by both attendee-facing flows since a `type: "question"` item can
 // now be delivered either async or live.
+// Ranked rival slots: a podium of up to three. Each slot is a name plus what
+// that rival is good at (what makes them a threat). Only the first name is
+// required; the next slots open one at a time.
+function RivalSlots({
+  q,
+  d,
+  setDraft,
+}: {
+  q: QuestionItemConfig;
+  d: Draft | undefined;
+  setDraft: (patch: Partial<Draft>) => void;
+}) {
+  const slots = Math.min(5, Math.max(1, q.slots ?? 3));
+  const rivals = d?.rivals ?? [];
+  const named = (i: number) => Boolean(rivals[i]?.name?.trim() || rivals[i]?.threat?.trim());
+  const [open, setOpen] = useState(() => {
+    let last = 0;
+    for (let i = 0; i < slots; i++) if (named(i)) last = i;
+    return last + 1;
+  });
+  const ordinal = ["1st", "2nd", "3rd", "4th", "5th"];
+  const heading = ["Biggest rival", "Next biggest", "Third", "Fourth", "Fifth"];
+  const set = (i: number, patch: Partial<{ name: string; threat: string }>) => {
+    const next = Array.from({ length: slots }, (_, k) => ({ name: rivals[k]?.name ?? "", threat: rivals[k]?.threat ?? "" }));
+    next[i] = { ...next[i], ...patch };
+    setDraft({ rivals: next });
+  };
+  const fieldClass =
+    "w-full glass-field rounded-xl px-3.5 py-2.5 text-base text-white outline-none placeholder:text-white/40";
+
+  return (
+    <div className="flex flex-col gap-3">
+      {Array.from({ length: open }).map((_, i) => (
+        <div key={i} className="glass-still flex flex-col gap-3 rounded-3xl p-4">
+          <div className="flex items-center gap-3">
+            <span
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-lg text-xs font-semibold ${
+                i === 0 ? "bg-brand text-ink" : "border border-white/20 text-white/70"
+              }`}
+            >
+              {ordinal[i]}
+            </span>
+            <span className="text-sm font-medium text-white/80">{heading[i]}</span>
+          </div>
+          <input
+            type="text"
+            value={rivals[i]?.name ?? ""}
+            onChange={(e) => set(i, { name: e.target.value })}
+            maxLength={80}
+            placeholder="Name a rival"
+            aria-label={`${heading[i]}: name`}
+            className={fieldClass}
+          />
+          <textarea
+            value={rivals[i]?.threat ?? ""}
+            onChange={(e) => set(i, { threat: e.target.value })}
+            maxLength={240}
+            rows={2}
+            placeholder="What are they good at? What makes them a threat?"
+            aria-label={`${heading[i]}: what makes them a threat`}
+            className={fieldClass}
+          />
+        </div>
+      ))}
+      {open < slots && named(open - 1) && (
+        <button
+          type="button"
+          onClick={() => setOpen((n) => Math.min(slots, n + 1))}
+          className="group flex items-center gap-3 self-center rounded-2xl border border-brand/70 bg-brand/10 py-2.5 pl-3 pr-6 text-base font-medium text-white transition hover:border-brand hover:bg-brand/20 active:scale-[0.98] motion-reduce:transition-none"
+        >
+          <span aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-full bg-brand text-white transition-transform duration-200 group-hover:rotate-90 motion-reduce:transition-none">
+            <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+              <path d="M8 3v10M3 8h10" />
+            </svg>
+          </span>
+          Add a {ordinal[open]} rival
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function QuestionBody({
   q,
   d,
   setDraft,
   setRow,
+  referenceItems,
+  audioClip,
+  onAudioClip,
+  onAudioRemove,
 }: {
   q: QuestionItemConfig;
   d: Draft | undefined;
   setDraft: (patch: Partial<Draft>) => void;
   setRow: (rowId: string, value: number) => void;
+  // Resolved live from another exercise in this discovery (see
+  // referenceExerciseId) - always the current list, never a stale copy.
+  referenceItems?: { id: string; label: string }[] | null;
+  // Voice note for a text question with allowAudio: the fresh recording
+  // (held by the flow until submit) and its handlers. The already-saved
+  // note, if any, comes from the draft (`d.audio`).
+  audioClip?: AudioClip | null;
+  onAudioClip?: (clip: AudioClip) => void;
+  onAudioRemove?: () => void;
 }) {
   const kind = q.kind ?? "text";
 
   if (kind === "text") {
     return (
-      <textarea
-        value={typeof d?.value === "string" ? d.value : ""}
-        onChange={(e) => setDraft({ value: e.target.value })}
-        maxLength={2000}
-        rows={4}
-        autoFocus
-        className="w-full rounded-xl border border-line bg-white/[0.05] px-3.5 py-3 text-base leading-relaxed text-white placeholder:text-white/40 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
-      />
+      <div className="flex flex-col gap-3">
+        {referenceItems && referenceItems.length > 0 && (
+          <ReferenceListToggle items={referenceItems} />
+        )}
+        <textarea
+          value={typeof d?.value === "string" ? d.value : ""}
+          onChange={(e) => setDraft({ value: e.target.value })}
+          maxLength={2000}
+          rows={4}
+          aria-label={q.text}
+          ref={focusOnDesktop}
+          className="w-full glass-field rounded-2xl px-3.5 py-3 text-base leading-relaxed text-white placeholder:text-white/40 outline-none"
+        />
+        {typeof d?.value === "string" && d.value.trim() !== "" && (
+          <p className="-mt-1 text-right text-xs tabular-nums text-white/45">
+            {d.value.trim().split(/\s+/).length} {d.value.trim().split(/\s+/).length === 1 ? "word" : "words"}
+          </p>
+        )}
+        {q.allowAudio && onAudioClip && onAudioRemove && (
+          <AudioRecorder
+            clip={audioClip ?? null}
+            saved={d?.audio ? { url: d.audio.url, seconds: d.audio.seconds } : null}
+            onClip={onAudioClip}
+            onRemove={onAudioRemove}
+          />
+        )}
+      </div>
     );
   }
 
-  if (kind === "choice") {
+  // A two-option choice is an A-or-B screen: same grow-and-fold selector as
+  // the pick-a-side pairs. (An "Other" option needs its text box, so those
+  // keep the plain list.)
+  if (kind === "choice" && (q.options ?? []).length === 2 && !(q.options ?? []).some(isOtherOption)) {
+    const opts = q.options ?? [];
     return (
-      <div role="radiogroup" aria-label={q.text} className="flex flex-col gap-2.5">
-        <p className="text-xs font-semibold uppercase tracking-[0.1em] text-white/45">
-          Select one
-        </p>
-        {(q.options ?? []).map((opt) => {
-          const selected = d?.value === opt;
-          return (
-            <button
-              key={opt}
-              type="button"
-              role="radio"
-              aria-checked={selected}
-              onClick={() => setDraft({ value: opt })}
-              className={`flex items-start gap-3 rounded-xl border-2 px-4 py-3.5 text-left text-[0.95rem] font-semibold leading-snug transition ${
-                selected
-                  ? "border-brand bg-brand text-white"
-                  : "border-line bg-white/[0.05] text-white/90 hover:border-white/45"
-              }`}
-            >
-              <span
-                className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${
-                  selected ? "border-white" : "border-white/40"
-                }`}
-              >
-                {selected && <span className="h-2 w-2 rounded-full bg-white" />}
-              </span>
-              <span className="min-w-0 flex-1">{opt}</span>
-            </button>
-          );
-        })}
+      <div className="flex flex-col gap-2.5">
+        <CollapsePair
+          ariaLabel={q.text}
+          options={opts.map((o) => ({ key: o, label: o }))}
+          selectedKey={typeof d?.value === "string" && opts.includes(d.value) ? d.value : null}
+          onSelect={(k) => setDraft(q.allowNote ? { value: k } : { value: k, note: "" })}
+        />
         {q.allowNote && d?.value !== undefined && (
           <textarea
             value={d?.note ?? ""}
@@ -302,8 +451,99 @@ export function QuestionBody({
             placeholder="Why? (optional)"
             maxLength={600}
             rows={2}
-            className="mt-1 w-full rounded-xl border border-line bg-white/[0.05] px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="mt-1 w-full glass-field rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 outline-none"
           />
+        )}
+      </div>
+    );
+  }
+
+  if (kind === "choice") {
+    return (
+      <div
+        role="radiogroup"
+        aria-label={q.text}
+        className="flex flex-col gap-2.5"
+        onKeyDown={(e) => {
+          const keys = ["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"];
+          if (!keys.includes(e.key)) return;
+          const radios = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'));
+          const at = radios.indexOf(document.activeElement as HTMLElement);
+          if (at === -1) return;
+          e.preventDefault();
+          const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
+          radios[(at + step + radios.length) % radios.length].focus();
+        }}
+      >
+        <p className="text-[0.7rem] font-medium uppercase tracking-[0.16em] text-white/45">
+          Select one
+        </p>
+        {(q.options ?? []).map((opt, optIndex) => {
+          const selected = d?.value === opt;
+          const anySelected = (q.options ?? []).some((o) => o === d?.value);
+          return (
+            <button
+              key={opt}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              tabIndex={selected || (!anySelected && optIndex === 0) ? 0 : -1}
+              onClick={() =>
+                // The note box doubles as the "tell us what" box for an
+                // "Other" option, so clear it when moving off one.
+                setDraft(
+                  isOtherOption(opt) || q.allowNote ? { value: opt } : { value: opt, note: "" }
+                )
+              }
+              className={`flex items-start gap-3 rounded-2xl border px-4 py-3.5 text-left text-[0.95rem] font-medium leading-snug transition motion-safe:active:scale-[0.98] ${
+                selected
+                  ? "select-pop glass-on"
+                  : "glass text-white/90"
+              }`}
+            >
+              <span
+                className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${
+                  selected ? "border-white" : "border-white/40"
+                }`}
+              >
+                {selected && <span className="h-2 w-2 rounded-full bg-white" />}
+              </span>
+              <span className="min-w-0 flex-1">
+                {/* "Title - longer description" options read as a bold line with a softer line under it, not one wall of text. */}
+                <OptionLabel
+                  label={opt}
+                  titleClassName={opt.includes(" - ") ? "text-[1.05rem] font-semibold leading-snug text-white" : "text-[0.95rem] font-medium leading-snug"}
+                  detailClassName="mt-1 text-sm font-normal leading-snug text-white/65"
+                />
+              </span>
+            </button>
+          );
+        })}
+        {isOtherOption(typeof d?.value === "string" ? d.value : undefined) ? (
+          <Reveal>
+            <input
+              type="text"
+              value={d?.note ?? ""}
+              onChange={(e) => setDraft({ note: e.target.value })}
+              placeholder={q.otherPrompt || "Please tell us more"}
+              aria-label={q.otherPrompt || "Please tell us more"}
+              maxLength={200}
+              autoFocus
+              className="mt-1 w-full glass-field rounded-2xl px-3.5 py-3 text-base text-white placeholder:text-white/40 outline-none"
+            />
+          </Reveal>
+        ) : (
+          q.allowNote &&
+          d?.value !== undefined && (
+            <textarea
+              value={d?.note ?? ""}
+              onChange={(e) => setDraft({ note: e.target.value })}
+              placeholder="Why? (optional)"
+              maxLength={600}
+              rows={2}
+              className="mt-1 w-full glass-field rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 outline-none"
+            />
+          )
         )}
       </div>
     );
@@ -320,10 +560,10 @@ export function QuestionBody({
                 key={n}
                 type="button"
                 onClick={() => setDraft({ value: n })}
-                className={`h-11 flex-1 rounded-xl border-2 text-base font-bold tabular-nums transition ${
+                className={`h-12 flex-1 rounded-2xl border text-base font-semibold tabular-nums transition ${
                   selected
-                    ? "border-brand bg-brand text-white"
-                    : "border-line bg-white/[0.05] text-white/75 hover:border-white/45"
+                    ? "select-pop glass-on"
+                    : "glass text-white/75"
                 }`}
               >
                 {n}
@@ -344,7 +584,7 @@ export function QuestionBody({
             placeholder="Why? (optional)"
             maxLength={600}
             rows={2}
-            className="mt-1 w-full rounded-xl border border-line bg-white/[0.05] px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            className="mt-1 w-full glass-field rounded-2xl px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 outline-none"
           />
         )}
       </div>
@@ -404,32 +644,69 @@ export function QuestionBody({
       fills[r][b] = val;
       setDraft({ fills });
     };
+    if (q.layout === "stacked") {
+      // Each blank on its own full-width row, labelled by the words in front of it
+      // ("EDGE is", "not"), so nothing wraps awkwardly and the boxes are easy to tap.
+      const trailing = (parts[blanks] ?? "").replace(/^[\s.,;:!?'"\u2018\u2019\u201c\u201d-]+|[\s]+$/g, "");
+      return (
+        <div className="flex flex-col gap-6">
+          {Array.from({ length: count }).map((_, r) => (
+            <div key={r} className="flex flex-col gap-4">
+              {count > 1 && <span className="text-sm font-bold tabular-nums text-white/50">{r + 1}</span>}
+              {Array.from({ length: blanks }).map((__, b) => {
+                const label = (parts[b] ?? "").replace(/^[\s.,;:!?-]+|[\s]+$/g, "");
+                return (
+                  <label key={b} className="flex flex-col gap-2">
+                    {label && <span className="text-left text-[1.15rem] text-white/90">{label}</span>}
+                    <input
+                      type="text"
+                      value={d?.fills?.[r]?.[b] ?? ""}
+                      onChange={(e) => setFill(r, b, e.target.value)}
+                      maxLength={blankSize(q, b) === "lg" ? 140 : 60}
+                      placeholder="…"
+                      className="glass-field w-full rounded-xl px-3.5 py-3 text-base font-medium text-white outline-none placeholder:text-white/30"
+                    />
+                  </label>
+                );
+              })}
+              {trailing && <p className="text-left text-[1.15rem] text-white/90">{trailing}</p>}
+            </div>
+          ))}
+        </div>
+      );
+    }
     return (
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-4">
         {Array.from({ length: count }).map((_, r) => (
-          <p
-            key={r}
-            className="flex flex-wrap items-baseline gap-x-1.5 gap-y-2 text-[1.05rem] leading-relaxed text-white/90"
-          >
+          <p key={r} className="text-left text-[1.15rem] leading-[3.4rem] text-white/90">
             {count > 1 && (
-              <span className="mr-0.5 text-sm font-bold tabular-nums text-white/40">{r + 1}</span>
+              <span className="mr-2 text-sm font-bold tabular-nums text-white/50">{r + 1}</span>
             )}
             {parts.map((seg, i) => {
               const lg = i < blanks && blankSize(q, i) === "lg";
+              // Punctuation right after a blank (the comma in "___, not")
+              // rides with it, so a line never starts with a stray ", not".
+              const lead = i > 0 ? (seg.match(/^\S*/)?.[0] ?? "") : "";
+              const text = i > 0 ? seg.slice(lead.length) : seg;
+              const nextLead = i < blanks ? (parts[i + 1]?.match(/^\S*/)?.[0] ?? "") : "";
               return (
-                <span key={i} className="contents">
-                  {seg && <span>{seg}</span>}
+                <span key={i}>
+                  {text}
                   {i < blanks && (
-                    <input
-                      type="text"
-                      value={d?.fills?.[r]?.[i] ?? ""}
-                      onChange={(e) => setFill(r, i, e.target.value)}
-                      maxLength={lg ? 140 : 60}
-                      aria-label={`Blank ${i + 1}${count > 1 ? `, sentence ${r + 1}` : ""}`}
-                      className={`min-w-0 border-0 border-b-2 border-white/40 bg-transparent px-1 pb-0.5 font-semibold text-white outline-none focus:border-brand ${
-                        lg ? "flex-1 basis-56 text-left" : "w-32 text-center"
-                      }`}
-                    />
+                    <span className="whitespace-nowrap">
+                      <input
+                        type="text"
+                        value={d?.fills?.[r]?.[i] ?? ""}
+                        onChange={(e) => setFill(r, i, e.target.value)}
+                        maxLength={lg ? 140 : 60}
+                        aria-label={`Blank ${i + 1}${count > 1 ? `, sentence ${r + 1}` : ""}`}
+                        placeholder="…"
+                        className={`glass-field mx-1 inline-block max-w-[calc(100%-0.5rem)] rounded-xl px-3 py-1.5 align-middle text-base font-medium text-white outline-none placeholder:text-white/30 ${
+                          lg ? "w-44 text-left sm:w-56" : "w-32 text-center sm:w-36"
+                        }`}
+                      />
+                      {nextLead}
+                    </span>
                   )}
                 </span>
               );
@@ -438,6 +715,10 @@ export function QuestionBody({
         ))}
       </div>
     );
+  }
+
+  if (kind === "rivals") {
+    return <RivalSlots q={q} d={d} setDraft={setDraft} />;
   }
 
   if (kind === "wordbank") {

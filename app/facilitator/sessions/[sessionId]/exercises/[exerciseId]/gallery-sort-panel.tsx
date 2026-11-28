@@ -1,5 +1,6 @@
 "use client";
 
+import { ImageLightbox } from "@/components/image-lightbox";
 import { useEffect, useState } from "react";
 import type { GallerySortBucket, ImageItem } from "@/lib/types";
 
@@ -56,8 +57,7 @@ export function GallerySortPanel({
 
         return (
           <div key={img.id} className="flex gap-6 rounded-lg bg-black/20 p-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img.url} alt="" className="h-40 w-40 flex-shrink-0 rounded object-cover" />
+            <ImageLightbox src={img.url} caption={img.label} className="h-40 w-40 flex-shrink-0" />
             <div className="flex flex-1 flex-col gap-2">
               {img.label && <p className="text-sm text-white/60">{img.label}</p>}
               {buckets.map((bucket) => {
@@ -65,8 +65,8 @@ export function GallerySortPanel({
                 const pct = total ? Math.round((count / total) * 100) : 0;
                 return (
                   <div key={bucket.id} className="flex items-center gap-3">
-                    <span className="w-32 shrink-0 truncate text-sm text-white/60">{bucket.label}</span>
-                    <div className="h-6 flex-1 overflow-hidden rounded-lg bg-ink-light">
+                    <span className="w-32 shrink-0 text-sm leading-snug text-white/60">{bucket.label}</span>
+                    <div className="h-6 flex-1 overflow-hidden rounded-xl bg-white/[0.06]">
                       <div
                         className="flex h-full items-center justify-end bg-brand pr-2 text-xs font-semibold text-white transition-all duration-500"
                         style={{ width: `${pct}%` }}

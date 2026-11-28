@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isFacilitatorAuthed } from "@/lib/facilitator-auth";
+import { zipWithIds } from "@/lib/zip-with-ids";
+import { moveToTrash } from "@/lib/trash";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
   AttendeeReferencesResponsePayload,
@@ -64,6 +66,21 @@ export async function getDiscovery(
   return data;
 }
 
+// Shared by every update*Exercise action - just needs the session_id back
+// for revalidatePath, same reasoning as getDiscovery for create actions.
+export async function getExerciseSessionId(
+  supabase: SupabaseClient,
+  exerciseId: string
+): Promise<string> {
+  const { data, error } = await supabase
+    .from("exercises")
+    .select("session_id")
+    .eq("id", exerciseId)
+    .single();
+  if (error || !data) throw new Error(error?.message ?? "Exercise not found");
+  return data.session_id as string;
+}
+
 // Server Actions are POST endpoints Next.js routes to the page that
 // defined them - proxy.ts's matcher covers that for pages under
 // /facilitator, but Next's own docs warn a matcher change or refactor can
@@ -117,6 +134,84 @@ export async function createClientRecord(formData: FormData) {
   revalidatePath("/facilitator");
 }
 
+// Deletes a client outright, taking every session under it (and every
+// discovery/exercise/response under those, via `sessions.client_id` ->
+// `discoveries.session_id`/`exercises.session_id` -> `responses.exercise_id`
+// cascades) with it. Storage images don't cascade with the DB rows, so
+// this sweeps them first across every session the client had - same
+// cleanup deleteDiscoveryAction already does per-discovery, just scoped
+// one level higher.
+export async function deleteClientAction(formData: FormData) {
+  await requireFacilitator();
+  const clientId = String(formData.get("client_id") ?? "");
+  if (!clientId) return;
+
+  const supabase = createAdminClient();
+
+  const { data: sessions, error: sessionsError } = await supabase
+    .from("sessions")
+    .select("id")
+    .eq("client_id", clientId);
+  if (sessionsError) throw new Error(sessionsError.message);
+  const sessionIds = (sessions ?? []).map((s) => s.id);
+
+  if (sessionIds.length > 0) {
+    const { data: galleryExercises, error: fetchError } = await supabase
+      .from("exercises")
+      .select("id, config")
+      .in("session_id", sessionIds)
+      .in("type", GALLERY_EXERCISE_TYPES);
+    if (fetchError) throw new Error(fetchError.message);
+
+    const paths = (galleryExercises ?? []).flatMap(
+      (ex) => (ex.config as VisualReactionConfig).images?.map((img) => img.path) ?? []
+    );
+    if (paths.length > 0) {
+      const { error: removeError } = await supabase.storage.from(VISUAL_REACTION_BUCKET).remove(paths);
+      if (removeError) throw new Error(removeError.message);
+    }
+
+    const { data: attendeeReferencesExercises, error: refFetchError } = await supabase
+      .from("exercises")
+      .select("id")
+      .in("session_id", sessionIds)
+      .in("type", ["attendee_references", "question"]);
+    if (refFetchError) throw new Error(refFetchError.message);
+
+    const referencePaths = await attendeeReferencePaths(
+      supabase,
+      (attendeeReferencesExercises ?? []).map((ex) => ex.id)
+    );
+    if (referencePaths.length > 0) {
+      const { error: removeRefError } = await supabase.storage
+        .from(ATTENDEE_REFERENCES_BUCKET)
+        .remove(referencePaths);
+      if (removeRefError) throw new Error(removeRefError.message);
+    }
+  }
+
+  const { error } = await supabase.from("clients").delete().eq("id", clientId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/facilitator");
+}
+
+// Moves one session, with every discovery, exercise, attendee and response
+// under it, to the Trash (see lib/trash.ts): restorable for 24 hours, then
+// removed for good along with its uploaded images.
+export async function deleteSessionAction(formData: FormData) {
+  await requireFacilitator();
+  const sessionId = String(formData.get("session_id") ?? "");
+  const clientId = String(formData.get("client_id") ?? "");
+  if (!sessionId || !clientId) return;
+
+  // Moves to Trash (restorable for 24 hours). Its uploaded images stay put until the trash is emptied.
+  await moveToTrash("session", sessionId);
+
+  revalidatePath(`/facilitator/clients/${clientId}`);
+  revalidatePath("/facilitator/trash");
+}
+
 export async function createSession(formData: FormData) {
   await requireFacilitator();
   const clientId = String(formData.get("client_id") ?? "");
@@ -130,6 +225,51 @@ export async function createSession(formData: FormData) {
   if (error) throw new Error(error.message);
 
   revalidatePath(`/facilitator/clients/${clientId}`);
+}
+
+// Renames a session. Only the session's own name changes - its client,
+// discoveries, exercises and responses are untouched. (The name also feeds
+// the page title and link preview of the attendee link, so a rename shows
+// up there too.)
+export async function renameSession(formData: FormData) {
+  await requireFacilitator();
+  const sessionId = String(formData.get("session_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  if (!sessionId || !name) return;
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ name })
+    .eq("id", sessionId)
+    .select("client_id")
+    .single();
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/clients/${data.client_id}`);
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
+// Archiving is the same thing as closing a session: it drops out of the client's
+// list (still reachable via "Show archived sessions") and attendee links show
+// "This session has ended". Unarchiving reopens it.
+export async function setSessionArchived(formData: FormData) {
+  await requireFacilitator();
+  const sessionId = String(formData.get("session_id") ?? "");
+  const archived = String(formData.get("archived") ?? "") === "1";
+  if (!sessionId) return;
+
+  const supabase = createAdminClient();
+  const { data, error } = await supabase
+    .from("sessions")
+    .update({ status: archived ? "closed" : "open" })
+    .eq("id", sessionId)
+    .select("client_id")
+    .single();
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/clients/${data.client_id}`);
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
 }
 
 export async function closeSession(formData: FormData) {
@@ -188,6 +328,28 @@ export async function createPairExercise(formData: FormData) {
   revalidatePath(`/facilitator/sessions/${discovery.session_id}`);
 }
 
+export async function updatePairExercise(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  const pairs = zipWithIds<Pair>(formData.getAll("pair_id") as string[], {
+    left: formData.getAll("pair_left") as string[],
+    right: formData.getAll("pair_right") as string[],
+  }).filter((p) => p.left && p.right);
+
+  if (!exerciseId || pairs.length === 0) return;
+
+  const supabase = createAdminClient();
+  const sessionId = await getExerciseSessionId(supabase, exerciseId);
+
+  const { error } = await supabase
+    .from("exercises")
+    .update({ intro_text: readIntroText(formData), config: { pairs } })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
 export async function createKeepCutExercise(formData: FormData) {
   await requireFacilitator();
   const discoveryId = String(formData.get("discovery_id") ?? "");
@@ -212,6 +374,60 @@ export async function createKeepCutExercise(formData: FormData) {
   revalidatePath(`/facilitator/sessions/${discovery.session_id}`);
 }
 
+// Shared by every exercise type whose only editable field is intro_text -
+// keep_cut has no other config, visual_reaction's images are managed
+// separately via ImageManager, not this form.
+export async function updateIntroText(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  if (!exerciseId) return;
+
+  const supabase = createAdminClient();
+  const sessionId = await getExerciseSessionId(supabase, exerciseId);
+
+  const { error } = await supabase
+    .from("exercises")
+    .update({ intro_text: readIntroText(formData) })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
+// Saves a visual_reaction exercise's intro text plus its optional button
+// wording and instruction line. Merges into the existing config (never
+// replaces it) so the uploaded images are untouched; a blank field clears
+// that override and attendees see the generic default again.
+export async function updateVisualReactionSettings(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  if (!exerciseId) return;
+
+  const supabase = createAdminClient();
+  const { data: exercise, error: fetchError } = await supabase
+    .from("exercises")
+    .select("session_id, config")
+    .eq("id", exerciseId)
+    .single();
+  if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
+
+  const text = (key: string) => String(formData.get(key) ?? "").trim() || undefined;
+  const config: VisualReactionConfig = {
+    ...(exercise.config as VisualReactionConfig),
+    upLabel: text("up_label"),
+    downLabel: text("down_label"),
+    instruction: text("instruction"),
+  };
+
+  const { error } = await supabase
+    .from("exercises")
+    .update({ intro_text: readIntroText(formData), config })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/sessions/${exercise.session_id}`);
+}
+
 // Flips a keep_cut exercise to revealed. One-way: there is no un-reveal.
 export async function revealExercise(exerciseId: string) {
   await requireFacilitator();
@@ -219,6 +435,33 @@ export async function revealExercise(exerciseId: string) {
   const { error } = await supabase
     .from("exercises")
     .update({ reveal_state: "revealed" })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+}
+
+// Shows or hides an exercise's results on the facilitator's screen. Live
+// exercises start hidden so the room answers without seeing each other's
+// picks, then the facilitator reveals them all at once.
+export async function setExerciseReveal(exerciseId: string, revealed: boolean) {
+  await requireFacilitator();
+  const supabase = createAdminClient();
+  const { error } = await supabase
+    .from("exercises")
+    .update({ reveal_state: revealed ? "revealed" : "hidden" })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+}
+
+// Moves a Write & Vote exercise along: people write, then vote, then the
+// results are shown. Attendees' screens follow the stage stored in config.
+export async function setWallStage(exerciseId: string, stage: "write" | "vote" | "results") {
+  await requireFacilitator();
+  const supabase = createAdminClient();
+  const { data: exercise, error: fetchError } = await supabase.from("exercises").select("config").eq("id", exerciseId).single();
+  if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
+  const { error } = await supabase
+    .from("exercises")
+    .update({ config: { ...(exercise.config as Record<string, unknown>), stage } })
     .eq("id", exerciseId);
   if (error) throw new Error(error.message);
 }
@@ -274,12 +517,19 @@ export async function updateImageLabel(formData: FormData) {
     .single();
   if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
 
-  const images = (exercise.config as VisualReactionConfig).images ?? [];
+  const config = exercise.config as VisualReactionConfig;
+  const images = config.images ?? [];
   const next = images.map((img) => (img.id === imageId ? { ...img, label: label || undefined } : img));
 
   const { error: updateError } = await supabase
     .from("exercises")
-    .update({ config: { images: next } })
+    // Spreads the existing config rather than writing `{ images: next }`
+    // alone - this action is shared by visual_reaction (config really is
+    // just `{ images }`) and the 4 gallery-based types (GallerySortConfig/
+    // GalleryChoiceConfig, which also carry `buckets`/`prompt`); writing
+    // only `images` would silently wipe those out from under an
+    // already-live exercise.
+    .update({ config: { ...config, images: next } })
     .eq("id", exerciseId);
   if (updateError) throw new Error(updateError.message);
 
@@ -328,6 +578,38 @@ export async function createPerceptualMapExercise(formData: FormData) {
   revalidatePath(`/facilitator/sessions/${discovery.session_id}`);
 }
 
+export async function updatePerceptualMapExercise(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  const xLeft = String(formData.get("x_left") ?? "").trim();
+  const xRight = String(formData.get("x_right") ?? "").trim();
+  const yBottom = String(formData.get("y_bottom") ?? "").trim();
+  const yTop = String(formData.get("y_top") ?? "").trim();
+  const competitors = zipWithIds<Competitor>(formData.getAll("competitor_id") as string[], {
+    name: formData.getAll("competitor_name") as string[],
+  }).filter((c) => c.name);
+
+  if (!exerciseId || !xLeft || !xRight || !yBottom || !yTop || competitors.length === 0) return;
+
+  const supabase = createAdminClient();
+  const sessionId = await getExerciseSessionId(supabase, exerciseId);
+
+  const { error } = await supabase
+    .from("exercises")
+    .update({
+      intro_text: readIntroText(formData),
+      config: {
+        xAxis: { left: xLeft, right: xRight },
+        yAxis: { bottom: yBottom, top: yTop },
+        competitors,
+      },
+    })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
 export async function createPriorityRankingExercise(formData: FormData) {
   await requireFacilitator();
   const discoveryId = String(formData.get("discovery_id") ?? "");
@@ -361,6 +643,27 @@ export async function createPriorityRankingExercise(formData: FormData) {
   revalidatePath(`/facilitator/sessions/${discovery.session_id}`);
 }
 
+export async function updatePriorityRankingExercise(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  const items = zipWithIds<RankItem>(formData.getAll("item_id") as string[], {
+    label: formData.getAll("item_label") as string[],
+  }).filter((i) => i.label);
+
+  if (!exerciseId || items.length < 2) return;
+
+  const supabase = createAdminClient();
+  const sessionId = await getExerciseSessionId(supabase, exerciseId);
+
+  const { error } = await supabase
+    .from("exercises")
+    .update({ intro_text: readIntroText(formData), config: { items } })
+    .eq("id", exerciseId);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
 // Resizing/compression happens client-side (see image-manager.tsx) before
 // the file ever reaches this action - keeps this server free of an image
 // library, which would add real weight to a serverless function bundle.
@@ -379,12 +682,19 @@ export async function uploadImages(formData: FormData) {
     .single();
   if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
 
-  const existingImages = ((exercise.config as VisualReactionConfig).images ?? []);
+  const config = exercise.config as VisualReactionConfig;
+  const existingImages = config.images ?? [];
   let nextOrder = existingImages.reduce((max, img) => Math.max(max, img.order), -1) + 1;
 
   const newImages: ImageItem[] = [];
   for (const file of files) {
-    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+    const isVideo = file.type === "video/mp4" || file.type === "video/webm";
+    const ext =
+      file.type === "image/png" ? "png"
+      : file.type === "image/webp" ? "webp"
+      : file.type === "video/mp4" ? "mp4"
+      : file.type === "video/webm" ? "webm"
+      : "jpg";
     const path = `${exerciseId}/${crypto.randomUUID()}.${ext}`;
 
     const { error: uploadError } = await supabase.storage
@@ -396,12 +706,86 @@ export async function uploadImages(formData: FormData) {
       .from(VISUAL_REACTION_BUCKET)
       .getPublicUrl(path);
 
-    newImages.push({ id: crypto.randomUUID(), url: publicUrlData.publicUrl, path, order: nextOrder++ });
+    newImages.push({
+      id: crypto.randomUUID(),
+      url: publicUrlData.publicUrl,
+      path,
+      order: nextOrder++,
+      ...(isVideo ? { mediaType: "video" as const } : {}),
+    });
   }
 
   const { error: updateError } = await supabase
     .from("exercises")
-    .update({ config: { images: [...existingImages, ...newImages] } })
+    // Spread `config` - see updateImageLabel's comment on why this can't
+    // just write `{ images: [...] }` for the 4 gallery-based types.
+    .update({ config: { ...config, images: [...existingImages, ...newImages] } })
+    .eq("id", exerciseId);
+  if (updateError) throw new Error(updateError.message);
+
+  revalidatePath(`/facilitator/sessions/${exercise.session_id}/exercises/${exerciseId}`);
+}
+
+// Video bypasses uploadImages entirely. A facilitator's screen-recording or
+// phone clip can be tens of MB, and that action's file bytes travel as the
+// Server Action's own request body - which runs through Netlify's
+// serverless function layer, capped well under what a real video needs
+// (this is exactly what broke: an 11MB clip failed silently while every
+// image, already resized down to ~1MB, had always fit). Instead the
+// browser uploads the file straight to Supabase Storage via a short-lived
+// signed URL, and only the resulting path comes back through a Server
+// Action to attach it to the exercise's config - see attachVisualReactionMedia.
+export async function createVisualReactionUploadUrl(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  const extension = String(formData.get("extension") ?? "mp4");
+  if (!exerciseId) throw new Error("Missing exercise id");
+
+  const supabase = createAdminClient();
+  const path = `${exerciseId}/${crypto.randomUUID()}.${extension}`;
+
+  const { data, error } = await supabase.storage.from(VISUAL_REACTION_BUCKET).createSignedUploadUrl(path);
+  if (error) throw new Error(error.message);
+
+  return { path, token: data.token };
+}
+
+// Second half of the video upload flow - see createVisualReactionUploadUrl.
+// Mirrors uploadImages' own config-update tail, just for one already-uploaded
+// file instead of a batch, since the browser already put the bytes in
+// Storage itself before calling this.
+export async function attachVisualReactionMedia(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  const path = String(formData.get("path") ?? "");
+  const mediaType = formData.get("media_type") === "video" ? ("video" as const) : ("image" as const);
+  if (!exerciseId || !path) return;
+
+  const supabase = createAdminClient();
+  const { data: exercise, error: fetchError } = await supabase
+    .from("exercises")
+    .select("session_id, config")
+    .eq("id", exerciseId)
+    .single();
+  if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
+
+  const config = exercise.config as VisualReactionConfig;
+  const existingImages = config.images ?? [];
+  const nextOrder = existingImages.reduce((max, img) => Math.max(max, img.order), -1) + 1;
+
+  const { data: publicUrlData } = supabase.storage.from(VISUAL_REACTION_BUCKET).getPublicUrl(path);
+
+  const newImage: ImageItem = {
+    id: crypto.randomUUID(),
+    url: publicUrlData.publicUrl,
+    path,
+    order: nextOrder,
+    ...(mediaType === "video" ? { mediaType: "video" as const } : {}),
+  };
+
+  const { error: updateError } = await supabase
+    .from("exercises")
+    .update({ config: { ...config, images: [...existingImages, newImage] } })
     .eq("id", exerciseId);
   if (updateError) throw new Error(updateError.message);
 
@@ -423,7 +807,8 @@ export async function removeImage(formData: FormData) {
     .single();
   if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
 
-  const images = (exercise.config as VisualReactionConfig).images ?? [];
+  const config = exercise.config as VisualReactionConfig;
+  const images = config.images ?? [];
   const target = images.find((img) => img.id === imageId);
   if (!target) return;
 
@@ -435,7 +820,9 @@ export async function removeImage(formData: FormData) {
   const remaining = images.filter((img) => img.id !== imageId);
   const { error: updateError } = await supabase
     .from("exercises")
-    .update({ config: { images: remaining } })
+    // Spread `config` - see updateImageLabel's comment on why this can't
+    // just write `{ images: remaining } `for the 4 gallery-based types.
+    .update({ config: { ...config, images: remaining } })
     .eq("id", exerciseId);
   if (updateError) throw new Error(updateError.message);
 
@@ -460,9 +847,8 @@ export async function reorderImage(formData: FormData) {
     .single();
   if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
 
-  const images = [...((exercise.config as VisualReactionConfig).images ?? [])].sort(
-    (a, b) => a.order - b.order
-  );
+  const config = exercise.config as VisualReactionConfig;
+  const images = [...(config.images ?? [])].sort((a, b) => a.order - b.order);
   const index = images.findIndex((img) => img.id === imageId);
   const swapWith = index + direction;
   if (index === -1 || swapWith < 0 || swapWith >= images.length) return;
@@ -473,7 +859,9 @@ export async function reorderImage(formData: FormData) {
 
   const { error: updateError } = await supabase
     .from("exercises")
-    .update({ config: { images } })
+    // Spread `config` - see updateImageLabel's comment on why this can't
+    // just write `{ images }` for the 4 gallery-based types.
+    .update({ config: { ...config, images } })
     .eq("id", exerciseId);
   if (updateError) throw new Error(updateError.message);
 
@@ -489,6 +877,60 @@ export async function resetSessionResponses(formData: FormData) {
   const { error } = await supabase.rpc("reset_session_responses", {
     p_session_id: sessionId,
   });
+  if (error) throw new Error(error.message);
+
+  // A fresh run starts every Write & Vote question back at the writing step.
+  const { data: walls } = await supabase.from("exercises").select("id, config").eq("session_id", sessionId).eq("type", "question");
+  for (const w of walls ?? []) {
+    const c = (w.config ?? {}) as Record<string, unknown>;
+    if (c.kind === "wall" && c.stage && c.stage !== "write") {
+      await supabase.from("exercises").update({ config: { ...c, stage: "write" } }).eq("id", w.id);
+    }
+    // And every hold screen is held again.
+    if (c.kind === "hold") await supabase.from("exercises").update({ reveal_state: "hidden" }).eq("id", w.id);
+  }
+
+  revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
+// Removes ONE attendee and everything they submitted in this session
+// (responses cascade via the foreign key). Their uploaded reference photos and
+// voice notes are removed from Storage first so nothing is orphaned. Used to
+// clear out a test run without touching anyone else's answers.
+export async function deleteAttendee(formData: FormData) {
+  await requireFacilitator();
+  const attendeeId = String(formData.get("attendee_id") ?? "");
+  const sessionId = String(formData.get("session_id") ?? "");
+  if (!attendeeId || !sessionId) return;
+
+  const supabase = createAdminClient();
+
+  const { data: attendee } = await supabase
+    .from("attendees")
+    .select("id")
+    .eq("id", attendeeId)
+    .eq("session_id", sessionId)
+    .maybeSingle();
+  if (!attendee) return;
+
+  const { data: rows, error: fetchError } = await supabase
+    .from("responses")
+    .select("payload")
+    .eq("attendee_id", attendeeId);
+  if (fetchError) throw new Error(fetchError.message);
+
+  const paths: string[] = [];
+  for (const row of rows ?? []) {
+    const payload = row.payload as AttendeeReferencesResponsePayload & { audio?: { path?: string } };
+    for (const r of payload.references ?? []) if (r.path) paths.push(r.path);
+    if (payload.audio?.path) paths.push(payload.audio.path);
+  }
+  if (paths.length > 0) {
+    const { error: removeError } = await supabase.storage.from(ATTENDEE_REFERENCES_BUCKET).remove(paths);
+    if (removeError) throw new Error(removeError.message);
+  }
+
+  const { error } = await supabase.from("attendees").delete().eq("id", attendeeId).eq("session_id", sessionId);
   if (error) throw new Error(error.message);
 
   revalidatePath(`/facilitator/sessions/${sessionId}`);
@@ -526,7 +968,7 @@ export async function deleteExercise(formData: FormData) {
     }
   }
 
-  if (exercise.type === "attendee_references") {
+  if (exercise.type === "attendee_references" || exercise.type === "question") {
     const paths = await attendeeReferencePaths(supabase, [exerciseId]);
     if (paths.length > 0) {
       const { error: removeError } = await supabase.storage
@@ -542,24 +984,31 @@ export async function deleteExercise(formData: FormData) {
   revalidatePath(`/facilitator/sessions/${sessionId}`);
 }
 
-// Collects every Storage path an attendee has uploaded under the given
-// attendee_references exercises, by reading their submitted responses -
-// unlike every other gallery type, these images never touch
-// `exercises.config` (facilitator-authored), only `responses.payload`
-// (attendee-authored), so cleanup has to source paths from there instead.
+// Collects every Storage path attendees have uploaded under the given
+// exercises, by reading their submitted responses - reference images from
+// attendee_references exercises and voice notes from text questions. Unlike
+// every other gallery type, these files never touch `exercises.config`
+// (facilitator-authored), only `responses.payload` (attendee-authored), so
+// cleanup has to source paths from there instead. Queried in chunks so a
+// large delete (a whole client) can't overflow the request URL.
 async function attendeeReferencePaths(
   supabase: SupabaseClient,
   exerciseIds: string[]
 ): Promise<string[]> {
-  if (exerciseIds.length === 0) return [];
-  const { data, error } = await supabase
-    .from("responses")
-    .select("payload")
-    .in("exercise_id", exerciseIds);
-  if (error) throw new Error(error.message);
-  return (data ?? []).flatMap(
-    (row) => (row.payload as AttendeeReferencesResponsePayload).references?.map((r) => r.path) ?? []
-  );
+  const paths: string[] = [];
+  for (let i = 0; i < exerciseIds.length; i += 50) {
+    const { data, error } = await supabase
+      .from("responses")
+      .select("payload")
+      .in("exercise_id", exerciseIds.slice(i, i + 50));
+    if (error) throw new Error(error.message);
+    for (const row of data ?? []) {
+      const payload = row.payload as AttendeeReferencesResponsePayload & { audio?: { path?: string } };
+      for (const r of payload.references ?? []) if (r.path) paths.push(r.path);
+      if (payload.audio?.path) paths.push(payload.audio.path);
+    }
+  }
+  return paths;
 }
 
 // Generic neighbor-swap reorder, by `position`, for any item type - the
@@ -599,6 +1048,81 @@ export async function reorderExercise(formData: FormData) {
   if (error2) throw new Error(error2.message);
 
   revalidatePath(`/facilitator/sessions/${sessionId}`);
+}
+
+// Drag and drop: puts an item where it was dropped, in any phase. `anchorId` is the item it was dropped next
+// to (before it, or after it when `after`); with no anchor it goes to the end of the phase. The phase's
+// items are renumbered in steps of 10 so their order is exactly what was on screen.
+export async function moveExerciseTo(discoveryId: string, exerciseId: string, phase: string | null, anchorId: string | null, after: boolean) {
+  await requireFacilitator();
+  const supabase = createAdminClient();
+  const { data: discovery } = await supabase.from("discoveries").select("session_id").eq("id", discoveryId).single();
+  if (!discovery) throw new Error("Discovery not found");
+  const { data: items, error } = await supabase
+    .from("exercises")
+    .select("id, phase, position")
+    .eq("discovery_id", discoveryId)
+    .order("position", { ascending: true });
+  if (error) throw new Error(error.message);
+  const all = items ?? [];
+  const moved = all.find((i) => i.id === exerciseId);
+  if (!moved) return;
+
+  const targetPhase = phase || null;
+  const list = all.filter((i) => i.id !== exerciseId && (i.phase ?? null) === targetPhase);
+  let at = list.length;
+  if (anchorId) {
+    const k = list.findIndex((i) => i.id === anchorId);
+    if (k !== -1) at = after ? k + 1 : k;
+  }
+  const base = list.length ? Math.min(...list.map((i) => i.position)) : moved.position;
+  const ordered = [...list.slice(0, at), moved, ...list.slice(at)];
+  for (let i = 0; i < ordered.length; i++) {
+    const row = ordered[i];
+    const position = base + i * 10;
+    const patch: { position?: number; phase?: string | null } = {};
+    if (row.position !== position) patch.position = position;
+    if (row.id === exerciseId && (row.phase ?? null) !== targetPhase) patch.phase = targetPhase;
+    if (Object.keys(patch).length === 0) continue;
+    const { error: updateError } = await supabase.from("exercises").update(patch).eq("id", row.id);
+    if (updateError) throw new Error(updateError.message);
+  }
+  revalidatePath(`/facilitator/sessions/${discovery.session_id}`);
+}
+
+// Moves an exercise into a different phase (or to "Unassigned" - empty
+// phase). Every create*Exercise action fixes `phase` at creation and no
+// update*Exercise action touches it since, so this was previously
+// impossible in the UI - the reorder ▲▼ controls only swap position within
+// the *same* phase group (see reorderExercise), they never cross phase
+// boundaries. Appends to the end of the discovery (global max position + 1,
+// same as nextExercisePosition) rather than the end of the target phase
+// specifically - safe because sortByPhase groups by phase first and only
+// uses position as a same-phase tiebreaker, so a too-high position still
+// sorts correctly.
+export async function updateExercisePhase(formData: FormData) {
+  await requireFacilitator();
+  const exerciseId = String(formData.get("exercise_id") ?? "");
+  if (!exerciseId) return;
+  const phase = readPhase(formData);
+
+  const supabase = createAdminClient();
+  const { data: exercise, error: fetchError } = await supabase
+    .from("exercises")
+    .select("session_id, discovery_id")
+    .eq("id", exerciseId)
+    .single();
+  if (fetchError || !exercise) throw new Error(fetchError?.message ?? "Exercise not found");
+
+  const position = await nextExercisePosition(supabase, exercise.discovery_id);
+
+  const { error: updateError } = await supabase
+    .from("exercises")
+    .update({ phase, position })
+    .eq("id", exerciseId);
+  if (updateError) throw new Error(updateError.message);
+
+  revalidatePath(`/facilitator/sessions/${exercise.session_id}`);
 }
 
 // Creates a new named discovery in a session - a self-contained,
@@ -641,56 +1165,20 @@ export async function renameDiscovery(formData: FormData) {
   revalidatePath(`/facilitator/sessions/${sessionId}`);
 }
 
-// Deletes a discovery outright, taking every item under it (and their
-// responses) with it via the `exercises.discovery_id` cascade - Storage
-// images for any visual_reaction items are removed first, same cleanup
-// deleteExercise already does per-exercise, so cascading the DB rows never
-// leaves orphaned blobs in the bucket behind.
+// Moves a discovery, every item under it and their responses, to the Trash
+// (see lib/trash.ts): restorable for 24 hours, then removed for good along
+// with its uploaded images.
 export async function deleteDiscoveryAction(formData: FormData) {
   await requireFacilitator();
   const sessionId = String(formData.get("session_id") ?? "");
   const discoveryId = String(formData.get("discovery_id") ?? "");
   if (!sessionId || !discoveryId) return;
 
-  const supabase = createAdminClient();
-
-  const { data: galleryExercises, error: fetchError } = await supabase
-    .from("exercises")
-    .select("id, type, config")
-    .eq("discovery_id", discoveryId)
-    .in("type", GALLERY_EXERCISE_TYPES);
-  if (fetchError) throw new Error(fetchError.message);
-
-  const paths = (galleryExercises ?? []).flatMap(
-    (ex) => (ex.config as VisualReactionConfig).images?.map((img) => img.path) ?? []
-  );
-  if (paths.length > 0) {
-    const { error: removeError } = await supabase.storage.from(VISUAL_REACTION_BUCKET).remove(paths);
-    if (removeError) throw new Error(removeError.message);
-  }
-
-  const { data: attendeeReferencesExercises, error: refFetchError } = await supabase
-    .from("exercises")
-    .select("id")
-    .eq("discovery_id", discoveryId)
-    .eq("type", "attendee_references");
-  if (refFetchError) throw new Error(refFetchError.message);
-
-  const referencePaths = await attendeeReferencePaths(
-    supabase,
-    (attendeeReferencesExercises ?? []).map((ex) => ex.id)
-  );
-  if (referencePaths.length > 0) {
-    const { error: removeRefError } = await supabase.storage
-      .from(ATTENDEE_REFERENCES_BUCKET)
-      .remove(referencePaths);
-    if (removeRefError) throw new Error(removeRefError.message);
-  }
-
-  const { error } = await supabase.from("discoveries").delete().eq("id", discoveryId);
-  if (error) throw new Error(error.message);
+  // Moves to Trash (restorable for 24 hours). Its uploaded images stay put until the trash is emptied.
+  await moveToTrash("discovery", discoveryId);
 
   revalidatePath(`/facilitator/sessions/${sessionId}`);
+  revalidatePath("/facilitator/trash");
 }
 
 // Copies every discovery (name/delivery/position) and every item under them
@@ -698,12 +1186,10 @@ export async function deleteDiscoveryAction(formData: FormData) {
 // resetting reveal_state to its default and leaving attendees/responses
 // behind entirely. Discovery ids are generated up front (rather than read
 // back post-insert) so the old->new id map needed to re-point each copied
-// exercise's discovery_id doesn't depend on insert-order guarantees. Note
-// for visual_reaction: the copied config still points at the original
-// exercise's Storage images (they're never deleted or duplicated) -
-// removing an image from the new exercise only deletes that specific
-// object, so this is safe, just means the two exercises share files until
-// someone edits one of their image sets.
+// exercise's discovery_id doesn't depend on insert-order guarantees. Gallery
+// exercises (reaction images, moodboards, ...) also get their own copy of
+// every uploaded file - see the copy step below - so the duplicate never
+// shares Storage objects with the original.
 export async function duplicateSession(formData: FormData) {
   await requireFacilitator();
   const sourceSessionId = String(formData.get("source_session_id") ?? "");
@@ -722,7 +1208,7 @@ export async function duplicateSession(formData: FormData) {
 
   const { data: sourceExercises, error: fetchError } = await supabase
     .from("exercises")
-    .select("discovery_id, type, position, phase, intro_text, delivery, config")
+    .select("id, discovery_id, type, position, phase, intro_text, delivery, config")
     .eq("session_id", sourceSessionId)
     .order("position", { ascending: true });
   if (fetchError) throw new Error(fetchError.message);
@@ -754,17 +1240,70 @@ export async function duplicateSession(formData: FormData) {
   }
 
   if (sourceExercises && sourceExercises.length > 0) {
+    // New ids are minted up front so a question that points at another
+    // exercise (a text question's "view the list" reference) can be
+    // re-pointed at that exercise's copy - otherwise the copy would keep
+    // pointing back at the original session's exercise and lose its list.
+    const exerciseIdMap = new Map<string, string>(sourceExercises.map((ex) => [ex.id as string, crypto.randomUUID()]));
+
+    // Gallery exercises (reaction images, moodboards, ...) get their own copy
+    // of every uploaded file, so the two sessions are fully independent:
+    // deleting an image, exercise or whole session on one side can never pull
+    // the files out from under the other. An image whose source file has
+    // already gone missing can't be copied and is left out of the duplicate.
+    const galleryConfigs = new Map<string, Record<string, unknown>>();
+    for (const ex of sourceExercises) {
+      if (!GALLERY_EXERCISE_TYPES.includes(ex.type)) continue;
+      const config = { ...(ex.config as Record<string, unknown>) };
+      const images = (config.images as ImageItem[] | undefined) ?? [];
+      const newExerciseId = exerciseIdMap.get(ex.id as string) as string;
+      const copied: ImageItem[] = [];
+      for (const image of images) {
+        const extension = image.path.split(".").pop() ?? "jpg";
+        const newPath = `${newExerciseId}/${crypto.randomUUID()}.${extension}`;
+        const { error: copyError } = await supabase.storage
+          .from(VISUAL_REACTION_BUCKET)
+          .copy(image.path, newPath);
+        if (copyError) continue;
+        const { data: publicUrlData } = supabase.storage.from(VISUAL_REACTION_BUCKET).getPublicUrl(newPath);
+        copied.push({ ...image, path: newPath, url: publicUrlData.publicUrl });
+      }
+      config.images = copied;
+      galleryConfigs.set(ex.id as string, config);
+    }
+
     const { error: exercisesError } = await supabase.from("exercises").insert(
-      sourceExercises.map((ex) => ({
-        session_id: newSession.id,
-        discovery_id: discoveryIdMap.get(ex.discovery_id),
-        type: ex.type,
-        position: ex.position,
-        phase: ex.phase,
-        intro_text: ex.intro_text,
-        delivery: ex.delivery,
-        config: ex.config,
-      }))
+      sourceExercises.map((ex) => {
+        const config = { ...(galleryConfigs.get(ex.id as string) ?? (ex.config as Record<string, unknown>)) };
+        const referenced = config.referenceExerciseId;
+        if (typeof referenced === "string" && exerciseIdMap.has(referenced)) {
+          config.referenceExerciseId = exerciseIdMap.get(referenced);
+        }
+        // A "Predict the room" item points at the exercise it guesses the result of.
+        const target = config.targetExerciseId;
+        if (typeof target === "string" && exerciseIdMap.has(target)) {
+          config.targetExerciseId = exerciseIdMap.get(target);
+        }
+        // The sentence the room locked in belongs to the room that agreed it - a copy starts blank.
+        if (config.kind === "agreed") delete config.agreed;
+        // A Write & Vote wall always starts a fresh session back on the writing stage.
+        if (config.kind === "wall") config.stage = "write";
+        // Items switched off for Present are listed by id, so the copy lists its own items, not the original's.
+        if (config.kind === "present_settings" && Array.isArray(config.hidden)) {
+          config.hidden = (config.hidden as string[]).filter((id) => exerciseIdMap.has(id)).map((id) => exerciseIdMap.get(id) as string);
+        }
+        return {
+          id: exerciseIdMap.get(ex.id as string),
+          session_id: newSession.id,
+          discovery_id: discoveryIdMap.get(ex.discovery_id),
+          type: ex.type,
+          position: ex.position,
+          phase: ex.phase,
+          intro_text: ex.intro_text,
+          delivery: ex.delivery,
+          config,
+        };
+      })
     );
     if (exercisesError) throw new Error(exercisesError.message);
   }

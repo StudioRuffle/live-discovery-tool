@@ -1,15 +1,35 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useRef, useState } from "react";
-import { createColourReactionExercise } from "./new-exercise-actions";
+import { createColourReactionExercise, updateColourReactionExercise } from "./new-exercise-actions";
 import { IntroTextField } from "./intro-text-field";
-import type { PhaseId } from "@/lib/types";
+import type { PhaseId, Swatch } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
 const STARTER_SWATCHES = ["#FF2252", "#3F0315", "#F4F1EA", "#1E2A3A", "#E8B34C", "#2D6A4F"];
 
-export function ColourReactionForm({ discoveryId, phase }: { discoveryId: string; phase: PhaseId }) {
-  const nextId = useRef(STARTER_SWATCHES.length);
-  const [rows, setRows] = useState(STARTER_SWATCHES.map((_, i) => i));
+export function ColourReactionForm({
+  discoveryId,
+  phase,
+  exerciseId,
+  defaultSwatches,
+  defaultIntroText,
+  onDone,
+}: {
+  discoveryId: string;
+  phase: PhaseId;
+  exerciseId?: string;
+  defaultSwatches?: Swatch[];
+  defaultIntroText?: string | null;
+  onDone?: () => void;
+}) {
+  const isEditing = Boolean(exerciseId);
+  const rowSource = defaultSwatches && defaultSwatches.length > 0 ? defaultSwatches : null;
+  const nextId = useRef(rowSource?.length ?? STARTER_SWATCHES.length);
+  const [rows, setRows] = useState(
+    rowSource ? rowSource.map((_, i) => i) : STARTER_SWATCHES.map((_, i) => i)
+  );
 
   function addRow() {
     setRows((r) => [...r, nextId.current++]);
@@ -20,28 +40,42 @@ export function ColourReactionForm({ discoveryId, phase }: { discoveryId: string
   }
 
   return (
-    <form action={createColourReactionExercise} className="flex flex-col gap-3">
-      <input type="hidden" name="discovery_id" value={discoveryId} />
-      <input type="hidden" name="phase" value={phase} />
+    <form
+      action={async (formData) => {
+        await (isEditing ? updateColourReactionExercise(formData) : createColourReactionExercise(formData));
+        if (isEditing) onDone?.();
+      }}
+      className="flex flex-col gap-3"
+    >
+      {isEditing ? (
+        <input type="hidden" name="exercise_id" value={exerciseId} />
+      ) : (
+        <>
+          <input type="hidden" name="discovery_id" value={discoveryId} />
+          <input type="hidden" name="phase" value={phase} />
+        </>
+      )}
       <p className="text-sm font-semibold text-white/70">Colour Reaction</p>
       <p className="text-sm text-white/50">
-        Attendees multi-select swatches that feel right and wrong for the brand. A generic starting
-        palette is filled in below — swap in real colours, or your own.
+        Attendees multi-select swatches that feel right and wrong for the brand.
+        {!rowSource && " A generic starting palette is filled in below — swap in real colours, or your own."}
       </p>
 
       {rows.map((row, i) => (
         <div key={row} className="flex items-center gap-2">
+          {isEditing && <input type="hidden" name="swatch_id" value={rowSource?.[i]?.id ?? ""} />}
           <input
             type="color"
             name="swatch_hex"
-            defaultValue={STARTER_SWATCHES[i] ?? "#ffffff"}
+            defaultValue={rowSource?.[i]?.hex ?? STARTER_SWATCHES[i] ?? "#ffffff"}
             className="h-10 w-14 shrink-0 rounded-lg border border-white/15 bg-transparent"
           />
           <input
             type="text"
             name="swatch_label"
             placeholder="Label (optional)"
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={rowSource?.[i]?.label}
+            className="min-w-0 flex-1 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <button
             type="button"
@@ -58,14 +92,22 @@ export function ColourReactionForm({ discoveryId, phase }: { discoveryId: string
         + Add another swatch
       </button>
 
-      <IntroTextField />
+      <IntroTextField defaultValue={defaultIntroText} hintDefault="Tap once for right for the brand, twice for wrong, again to clear." />
 
-      <button
-        type="submit"
-        className="mt-2 self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-      >
-        Add exercise
-      </button>
+      <div className="mt-2 flex gap-2">
+        <SubmitButton
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">{isEditing ? "Save" : "Add exercise"}<ArrowIcon direction="right" /></span></SubmitButton>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="self-start rounded-xl glass px-4 py-2 font-semibold text-white"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

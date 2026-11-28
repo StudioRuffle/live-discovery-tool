@@ -25,9 +25,10 @@ const BRAND = "#ff2252";
 const INK = "#3f0315";
 const PANEL = "#53051c";
 const LINE = "#871e35";
+const ARROW_WIDTH = 84; // 28px beside 16px text in the tool, scaled to the 48px text here
 
 const SUBTITLES: Record<string, string> = {
-  join: "You're invited to a live workshop",
+  join: "Your link for today's workshop. See you in an hour.",
   present: "Welcome to the session",
   questionnaire: "A few questions before we meet",
 };
@@ -134,13 +135,15 @@ export async function GET(
               borderRadius: 21,
             }}
           >
-            <div style={{ fontSize: 48, fontFamily: "Inter", fontWeight: 300, color: "#ffffff" }}>
+            <div style={{ fontSize: 48, fontFamily: "Inter", fontWeight: 300, color: INK }}>
               {cta}
             </div>
-            <svg width={72} height={21} viewBox="0 0 110 15" fill="none">
+            {/* The same thin long arrow as the tool's buttons (components/discovery/arrow-icon.tsx), drawn at its own
+                110:15 shape - a box of any other shape stretches it when this is rendered to an image. */}
+            <svg width={ARROW_WIDTH} height={(ARROW_WIDTH * 15) / 110} viewBox="0 0 110 15" fill="none">
               <path
                 d="M0 7.5H107M107 7.5L100 1M107 7.5L100 14"
-                stroke="#ffffff"
+                stroke={INK}
                 strokeWidth="2"
                 strokeLinecap="round"
                 strokeLinejoin="round"

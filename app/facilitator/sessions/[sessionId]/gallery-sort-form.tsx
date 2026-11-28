@@ -1,18 +1,21 @@
 "use client";
+import { ArrowIcon } from "@/components/discovery/arrow-icon";
 
 import { useRef, useState } from "react";
-import { createGallerySortExercise } from "./new-exercise-actions";
+import { createGallerySortExercise, updateGallerySortExercise } from "./new-exercise-actions";
 import { IntroTextField } from "./intro-text-field";
 import { ImageManager } from "./exercises/[exerciseId]/image-manager";
-import type { Exercise, ExerciseType, GallerySortConfig, PhaseId } from "@/lib/types";
+import type { Exercise, ExerciseType, GallerySortBucket, GallerySortConfig, PhaseId } from "@/lib/types";
+import { SubmitButton } from "@/components/submit-button";
 
-// Shared by moodboard_sort and dos_and_donts (isGallerySortType) - same
-// two-step create-then-upload pattern as visual_reaction: the exercise
-// row (with its bucket labels) is created first, then this shows the
-// image manager inline so the facilitator never leaves the builder.
-// `items` is the same revalidated-on-upload list ItemAdder already has,
-// looked up by id so the manager's grid reflects every upload/label edit
-// without this component keeping its own stale copy of `config.images`.
+// Shared by moodboard_sort and dos_and_donts (isGallerySortType). Create
+// mode is the two-step create-then-upload pattern shared with
+// visual_reaction: the exercise row (with its bucket labels) is created
+// first, then this shows the image manager inline so the facilitator
+// never leaves the builder. Edit mode (`exerciseId` given) skips straight
+// to editing the bucket labels - images are already there and stay
+// manageable via the separate "Upload images" link, so re-showing
+// ImageManager here would just duplicate that.
 export function GallerySortForm({
   discoveryId,
   type,
@@ -20,6 +23,9 @@ export function GallerySortForm({
   title,
   defaultBuckets,
   items,
+  exerciseId,
+  defaultExistingBuckets,
+  defaultIntroText,
   onDone,
 }: {
   discoveryId: string;
@@ -28,10 +34,17 @@ export function GallerySortForm({
   title: string;
   defaultBuckets: string[];
   items: Exercise[];
+  exerciseId?: string;
+  defaultExistingBuckets?: GallerySortBucket[];
+  defaultIntroText?: string | null;
   onDone: () => void;
 }) {
-  const nextId = useRef(defaultBuckets.length);
-  const [bucketRows, setBucketRows] = useState(defaultBuckets.map((_, i) => i));
+  const isEditing = Boolean(exerciseId);
+  const rowSource = defaultExistingBuckets;
+  const nextId = useRef(rowSource?.length ?? defaultBuckets.length);
+  const [bucketRows, setBucketRows] = useState(
+    rowSource && rowSource.length > 0 ? rowSource.map((_, i) => i) : defaultBuckets.map((_, i) => i)
+  );
   const [createdId, setCreatedId] = useState<string | null>(null);
   const created = items.find((i) => i.id === createdId);
   const createdConfig = created?.config as GallerySortConfig | undefined;
@@ -55,10 +68,8 @@ export function GallerySortForm({
         <button
           type="button"
           onClick={onDone}
-          className="self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-        >
-          Done
-        </button>
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">Done<ArrowIcon direction="right" /></span></button>
       </div>
     );
   }
@@ -66,25 +77,37 @@ export function GallerySortForm({
   return (
     <form
       action={async (formData) => {
+        if (isEditing) {
+          await updateGallerySortExercise(formData);
+          onDone();
+          return;
+        }
         const { id } = await createGallerySortExercise(formData);
         setCreatedId(id);
       }}
       className="flex flex-col gap-3"
     >
-      <input type="hidden" name="discovery_id" value={discoveryId} />
-      <input type="hidden" name="type" value={type} />
-      <input type="hidden" name="phase" value={phase} />
+      {isEditing ? (
+        <input type="hidden" name="exercise_id" value={exerciseId} />
+      ) : (
+        <>
+          <input type="hidden" name="discovery_id" value={discoveryId} />
+          <input type="hidden" name="type" value={type} />
+          <input type="hidden" name="phase" value={phase} />
+        </>
+      )}
       <p className="text-sm font-semibold text-white/70">{title}</p>
 
       <p className="text-xs font-semibold uppercase tracking-wide text-white/45">Buckets</p>
       {bucketRows.map((row, i) => (
         <div key={row} className="flex items-center gap-2">
+          {isEditing && <input type="hidden" name="bucket_id" value={rowSource?.[i]?.id ?? ""} />}
           <input
             type="text"
             name="bucket_label"
             required
-            defaultValue={defaultBuckets[i]}
-            className="min-w-0 flex-1 rounded-xl border border-white/15 bg-white/[0.04] px-3 py-2 text-white placeholder:text-white/35 outline-none focus:border-brand focus:ring-2 focus:ring-brand/40"
+            defaultValue={rowSource?.[i]?.label ?? defaultBuckets[i]}
+            className="min-w-0 flex-1 rounded-xl glass-field px-3 py-2 text-white placeholder:text-white/35 outline-none"
           />
           <button
             type="button"
@@ -101,14 +124,22 @@ export function GallerySortForm({
         + Add another bucket
       </button>
 
-      <IntroTextField />
+      <IntroTextField defaultValue={defaultIntroText} />
 
-      <button
-        type="submit"
-        className="self-start rounded-xl bg-brand px-4 py-2 font-semibold text-white hover:bg-brand-dark"
-      >
-        Next — add images
-      </button>
+      <div className="flex gap-2">
+        <SubmitButton
+          className="group self-start rounded-xl glass-btn px-4 py-2 font-medium"
+        ><span className="inline-flex items-center gap-3">{isEditing ? "Save" : "Next — add images"}<ArrowIcon direction="right" /></span></SubmitButton>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={onDone}
+            className="self-start rounded-xl glass px-4 py-2 font-semibold text-white"
+          >
+            Cancel
+          </button>
+        )}
+      </div>
     </form>
   );
 }

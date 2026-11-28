@@ -1,7 +1,10 @@
+import { SITE_URL } from "@/lib/site-config";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { Exercise } from "@/lib/types";
+import { isFacilitatorOnly } from "@/lib/facilitator-only";
+import { estimateMinutes } from "@/lib/discovery-timing";
 import { DiscoveryFlow } from "@/components/discovery/discovery-flow";
 
 // See the old app/join/[sessionId]/page.tsx (pre-0009_discoveries.sql) for
@@ -40,7 +43,7 @@ export async function generateMetadata({
   const description = isAsync
     ? "A couple of quick questions to help us prepare."
     : "Scan or tap to join in on your phone or laptop.";
-  const url = `https://live-discovery-tool.netlify.app/discovery/${discoveryId}`;
+  const url = `${SITE_URL}/discovery/${discoveryId}`;
   return {
     title,
     description,
@@ -67,6 +70,33 @@ export async function generateMetadata({
 // (always async) and /join/[sessionId] (always live) routes: a session can
 // now hold several discoveries, each getting its own link here instead of
 // there only ever being one of each delivery per session.
+// The "what to expect" lines on the async welcome screen. Time is a rough
+// estimate from exerciseUnits (see lib/discovery-timing.ts), to the nearest
+// 5 minutes - deliberately generous so nobody feels rushed; the voice-note
+// line only appears if some question offers it - a text question's own
+// allowAudio flag, or an attendee_references exercise, which always offers
+// a voice note as one of its three ways to give a reference (no config
+// flag of its own to check, unlike a text question).
+function welcomeExpectations(exercises: Exercise[] | null): string[] {
+  const items = exercises ?? [];
+  const count = items.length;
+  if (count === 0) return [];
+  const minutes = estimateMinutes(items, 5);
+  // Trimmed (2026-09) from six lines to four - a voice-note callout and a
+  // standalone "some are a tap/swipe/slider" line were both cut. Voice is
+  // discoverable in the moment (the record button is right there on the
+  // first text question), and the interaction-variety note is folded into
+  // the line below instead of getting its own bullet - each surviving line
+  // answers a real "wait, but—" (how long, is this a test, will I lose my
+  // progress, who sees this) rather than touring the feature set.
+  return [
+    `Allow about ${minutes} minutes. There's no need to rush. ${count} questions in 4 short sections.`,
+    "There's no right or wrong answer - some are a tap, swipe or slider, not just typing, so go with your gut.",
+    "Your progress saves as you go. Come back on the same device to pick up where you left off.",
+    "Only the Studio Ruffle team sees your answers.",
+  ];
+}
+
 export default async function DiscoveryPage({
   params,
 }: {
@@ -110,6 +140,9 @@ export default async function DiscoveryPage({
 
   if (error) throw new Error(error.message);
 
+  // "Opening moments" and "Present settings" are facilitator-only: it shows in Present mode, never to attendees.
+  const attendeeItems = ((exercises as Exercise[] | null) ?? []).filter((e) => !isFacilitatorOnly(e));
+
   // `clients` has no anon RLS policy (see 0001_init_schema.sql), so the
   // client name comes from a narrow security-definer RPC instead of an
   // embedded select, which would silently come back null. See
@@ -123,12 +156,19 @@ export default async function DiscoveryPage({
       sessionId={discovery.session_id}
       clientName={clientName ?? ""}
       discoveryName={discovery.name}
-      items={(exercises as Exercise[]) ?? []}
+      eventName={session.name}
+      items={attendeeItems}
       storageNamespace={discoveryId}
       welcomeBody={
         isAsync
-          ? "Please take your time with the following questions, these will help to form your brand's strategy. The more detail around your answers the better."
+          ? "Thanks for making time. Your answers shape the brand strategy for this event, so the more you tell us, the better it gets."
           : "You're in the room. Work through each exercise as it comes up — there's no rush."
+      }
+      welcomeExpect={isAsync ? welcomeExpectations(attendeeItems) : undefined}
+      completionBody={
+        isAsync
+          ? "Nothing more to do. We'll bring everyone's answers to our session, and you'll see how yours compare with the room, then build on them together."
+          : undefined
       }
     />
   );

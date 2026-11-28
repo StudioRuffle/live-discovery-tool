@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Swatch } from "@/lib/types";
+import { responseCount } from "@/lib/plural";
 
 interface ColourResultsResponse {
   counts: Record<string, { right: number; wrong: number }>;
@@ -43,7 +44,7 @@ export function ColourReactionPanel({
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <p className="text-lg text-white/60">{results?.respondents ?? 0} responses</p>
+      <p className="text-lg text-white/60">{responseCount(results?.respondents ?? 0)}</p>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
         {swatches.map((swatch) => {
           const c = results?.counts[swatch.id] ?? { right: 0, wrong: 0 };

@@ -1,0 +1,377 @@
+"use client";
+
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { PhaseId } from "@/lib/types";
+import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
+import "./decisions.css";
+
+// The brand strategy page: a headline, a map of the four phases, then each
+// phase with its decisions. One component serves the client's private link
+// (read-only) and the facilitator's draft (every piece of text editable
+// where it sits), so what Chris edits is exactly what the client sees.
+
+export interface ViewDecision {
+  id: string;
+  title: string;
+  content: DecisionContent | null;
+  status?: "pending" | "generating" | "done" | "error";
+  error?: string | null;
+}
+
+export interface ViewPhase {
+  id: PhaseId;
+  order: number;
+  name: string;
+  blurb: string;
+  summary: string;
+  decisions: ViewDecision[];
+}
+
+export interface ViewData {
+  brand: string;
+  headline: string;
+  phases: ViewPhase[];
+  never: NeverItem[];
+}
+
+// Everything the editor needs to change the data. Passing it turns on editing.
+export interface EditorApi {
+  busy: ReadonlySet<string>; // decision ids (and "overview") being written
+  onHeadline(text: string): void;
+  onSummary(phase: PhaseId, text: string): void;
+  onNever(index: number, patch: Partial<NeverItem>): void;
+  onNeverAdd(): void;
+  onNeverRemove(index: number): void;
+  onDecision(id: string, patch: Partial<DecisionContent>): void;
+  onQuote(id: string, text: string): void;
+  onRewrite(id: string, instruction: string): void;
+  onCommit(id: string): void; // "overview" or a decision id, called when a field loses focus
+}
+
+const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built on your thoughts and insights.";
+
+export function DecisionsView({ data, editor }: { data: ViewData; editor?: EditorApi }) {
+  const root = useRef<HTMLDivElement>(null);
+  const editing = Boolean(editor);
+
+  // Mark the page as scripted, so the resting (no-JS) state is the finished
+  // page, and fade decisions that are away from the middle of the screen.
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    el.classList.add("dx-js");
+    if (editing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) (e.target as HTMLElement).dataset.active = e.isIntersecting ? "true" : "false";
+      },
+      { rootMargin: "-32% 0px -32% 0px", threshold: 0 }
+    );
+    const decisions = el.querySelectorAll<HTMLElement>(".dx-decision");
+    decisions.forEach((d) => io.observe(d));
+    return () => io.disconnect();
+  }, [editing, data.phases]);
+
+  return (
+    <div ref={root} className={`dx${editing ? " dx-edit" : ""}`}>
+      <header className="dx-hero">
+        <p className="dx-eyebrow dx-rise" style={{ animationDelay: "0ms" }}>
+          {data.brand} Brand Strategy
+        </p>
+        <h1 className="dx-headline dx-rise" style={{ animationDelay: "90ms" }}>
+          <Field value={data.headline} editable={editing} onChange={(v) => editor?.onHeadline(v)} onBlur={() => editor?.onCommit("overview")} center placeholder="The headline" />
+        </h1>
+        <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
+          {FLOW_TEXT}
+        </p>
+      </header>
+
+      <Flow data={data} editing={editing} editor={editor} />
+
+      {data.phases.map((phase) => {
+        const shown = editing ? phase.decisions : phase.decisions.filter((d) => d.content && !d.content.excluded && d.content.call);
+        if (shown.length === 0) return null;
+        return (
+          <section key={phase.id} className="dx-phase" id={phase.id} aria-labelledby={`${phase.id}-t`}>
+            <div className="dx-phase-in">
+              <div className="dx-side">
+                <h2 id={`${phase.id}-t`} className="dx-display dx-phase-title">
+                  <span>{phase.order}.</span>
+                  <span>{phase.name}</span>
+                </h2>
+                <p className="dx-phase-blurb">{phase.blurb}</p>
+              </div>
+              <div className="dx-list">
+                {shown.map((d) => (
+                  <Decision key={d.id} d={d} editor={editor} />
+                ))}
+              </div>
+            </div>
+          </section>
+        );
+      })}
+
+      {(data.never.length > 0 || editing) && (
+        <section className="dx-never" aria-labelledby="never-t">
+          <div className="dx-never-box">
+            <div className="dx-side">
+              <h2 id="never-t" className="dx-display dx-phase-title">
+                Never Do
+              </h2>
+              <p className="dx-phase-blurb">Said directly or ruled out by votes.</p>
+            </div>
+            <ul className="dx-never-list">
+              {data.never.map((n, i) => (
+                <li key={i} className="dx-never-item">
+                  <svg className="dx-never-icon" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                    <circle cx="8" cy="8" r="7.5" stroke="currentColor" />
+                    <path d="M5.5 5.5l5 5m0-5l-5 5" stroke="currentColor" strokeLinecap="round" />
+                  </svg>
+                  <div>
+                    {editing ? (
+                      <>
+                        <Field value={n.title} editable onChange={(v) => editor?.onNever(i, { title: v })} onBlur={() => editor?.onCommit("overview")} className="dx-never-title" placeholder="What never to do" />
+                        <Field value={n.reason} editable onChange={(v) => editor?.onNever(i, { reason: v })} onBlur={() => editor?.onCommit("overview")} className="dx-never-reason" placeholder="The evidence behind it" />
+                        <button type="button" className="dx-link" onClick={() => editor?.onNeverRemove(i)}>
+                          Remove
+                        </button>
+                      </>
+                    ) : (
+                      <p>
+                        <strong>{n.title}</strong> <span className="dx-never-reason">{n.reason}</span>
+                      </p>
+                    )}
+                  </div>
+                </li>
+              ))}
+              {editing && (
+                <li className="dx-never-item">
+                  <span />
+                  <button type="button" className="dx-link" onClick={() => editor?.onNeverAdd()}>
+                    Add a line
+                  </button>
+                </li>
+              )}
+            </ul>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+// --- the map of the four phases ------------------------------------------
+
+function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; editor?: EditorApi }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.25 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  const [a, b, c, d] = data.phases;
+  const box = (p: ViewPhase, i: number) => (
+    <div className="dx-box" style={{ transitionDelay: `${i * 120}ms` }}>
+      <h2 className="dx-display dx-box-title">
+        <span>{p.order}.</span>
+        <span>{p.name}</span>
+      </h2>
+      <Field value={p.summary} editable={editing} onChange={(v) => editor?.onSummary(p.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
+    </div>
+  );
+  const join = (i: number) => (
+    <div className="dx-join" aria-hidden="true">
+      <i className="dx-join-line" style={{ transitionDelay: `${360 + i * 140}ms` }} />
+      <i className="dx-plus" style={{ transitionDelay: `${520 + i * 140}ms` }} />
+    </div>
+  );
+
+  return (
+    <div ref={ref} className={`dx-flow${seen ? " dx-in" : ""}`}>
+      <div className="dx-flow-row">
+        {a && box(a, 0)}
+        {join(0)}
+        {b && box(b, 1)}
+        {join(1)}
+        {c && box(c, 2)}
+      </div>
+      <div className="dx-conn" aria-hidden="true">
+        <i className="dx-v dx-v1" />
+        <i className="dx-h" />
+        <i className="dx-v dx-v3" />
+        <i className="dx-v dx-vc" />
+        <svg className="dx-arrow" width="15" height="15" viewBox="0 0 15 15" fill="none">
+          <circle cx="7.5" cy="7.5" r="7" stroke="currentColor" />
+          <path d="M4.8 6.4l2.7 2.9 2.7-2.9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </div>
+      {d && (
+        <div className="dx-box dx-box4">
+          <h2 className="dx-display dx-box-title">
+            <span>{d.order}.</span>
+            <span>{d.name}</span>
+          </h2>
+          <Field value={d.summary} editable={editing} onChange={(v) => editor?.onSummary(d.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
+        </div>
+      )}
+    </div>
+  );
+}
+
+// --- one decision ---------------------------------------------------------
+
+function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
+  const editing = Boolean(editor);
+  const c = d.content;
+  const busy = editor?.busy.has(d.id) ?? false;
+  const [instruction, setInstruction] = useState("");
+  const set = (patch: Partial<DecisionContent>) => editor?.onDecision(d.id, patch);
+  const commit = () => editor?.onCommit(d.id);
+
+  if (!c) {
+    // Only the editor ever sees a decision that hasn't been written.
+    return (
+      <article className="dx-decision" data-active="true">
+        <div className="dx-d-main">
+          <h3 className="dx-display dx-d-label">{d.title}</h3>
+          <p className="dx-call dx-waiting">
+            {busy || d.status === "generating" ? "Writing…" : d.status === "error" ? d.error || "This one didn't write." : "Not written yet."}
+          </p>
+        </div>
+        {editor && (
+          <div className="dx-bar">
+            <button type="button" className="dx-btn" disabled={busy} onClick={() => editor.onRewrite(d.id, "")}>
+              Write it
+            </button>
+          </div>
+        )}
+      </article>
+    );
+  }
+
+  return (
+    <article className={`dx-decision${c.excluded ? " dx-hidden" : ""}${busy ? " dx-busy" : ""}`} data-active="true">
+      <div className="dx-d-main">
+        <h3 className="dx-display dx-d-label">{d.title}</h3>
+        <Field value={c.call} editable={editing} onChange={(v) => set({ call: v })} onBlur={commit} className="dx-call" placeholder="The call" />
+      </div>
+      <Disclosure label="Rule" forceOpen={editing}>
+        <Field value={c.rule} editable={editing} onChange={(v) => set({ rule: v })} onBlur={commit} className="dx-body" placeholder="The rule" />
+      </Disclosure>
+      <Disclosure label="Proof" forceOpen={editing}>
+        <Field value={c.proof} editable={editing} onChange={(v) => set({ proof: v })} onBlur={commit} className="dx-body" placeholder="The proof" />
+        {(c.quote || editing) && (
+          <div className="dx-quote-wrap">
+            {editing ? (
+              <Field value={c.quote?.text ?? ""} editable onChange={(v) => editor?.onQuote(d.id, v)} onBlur={commit} className="dx-quote" placeholder="A quote (optional)" />
+            ) : (
+              c.quote && <p className="dx-quote">&ldquo;{c.quote.text}&rdquo;</p>
+            )}
+          </div>
+        )}
+      </Disclosure>
+      {editor && (
+        <div className="dx-bar">
+          <input
+            type="text"
+            className="dx-bar-input"
+            value={instruction}
+            onChange={(e) => setInstruction(e.target.value)}
+            placeholder="Say what to change, or leave blank for a fresh try"
+            aria-label={`Instruction for ${d.title}`}
+          />
+          <button
+            type="button"
+            className="dx-btn"
+            disabled={busy}
+            onClick={() => {
+              editor.onRewrite(d.id, instruction);
+              setInstruction("");
+            }}
+          >
+            {busy ? "Writing…" : "Rewrite"}
+          </button>
+          <label className="dx-check">
+            <input type="checkbox" checked={Boolean(c.excluded)} onChange={(e) => { set({ excluded: e.target.checked || undefined }); editor.onCommit(d.id); }} />
+            Hide from client
+          </label>
+          {d.status === "error" && d.error && <span className="dx-err">{d.error}</span>}
+        </div>
+      )}
+    </article>
+  );
+}
+
+// A Rule or Proof row that opens smoothly under its decision.
+function Disclosure({ label, children, forceOpen }: { label: string; children: React.ReactNode; forceOpen?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const isOpen = forceOpen || open;
+  return (
+    <div className="dx-disc" data-open={isOpen}>
+      <button type="button" className="dx-disc-btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setOpen((o) => !o)} disabled={forceOpen}>
+        <span>{label}</span>
+        <span className="dx-disc-icon" aria-hidden="true" />
+      </button>
+      <div id={id} role="region" aria-label={label} className="dx-disc-body" inert={!isOpen}>
+        <div>
+          <div className="dx-disc-text">{children}</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// --- text that is plain on the client page and a textarea in the editor ---
+
+function Field({
+  value,
+  editable,
+  onChange,
+  onBlur,
+  className = "",
+  center,
+  placeholder,
+}: {
+  value: string;
+  editable: boolean;
+  onChange?: (v: string) => void;
+  onBlur?: () => void;
+  className?: string;
+  center?: boolean;
+  placeholder?: string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+  });
+  if (!editable) return <span className={`dx-text ${className}`}>{value}</span>;
+  return (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      onChange={(e) => onChange?.(e.target.value)}
+      onBlur={onBlur}
+      className={`dx-input ${className}${center ? " dx-center" : ""}`}
+    />
+  );
+}
