@@ -487,12 +487,17 @@
   grid-template-rows: 1fr;
   opacity: 1;
 }
+.dx-disc[data-open="true"] .dx-disc-text {
+  transform: none;
+}
 .dx-disc-body > div {
   overflow: hidden;
   min-height: 0;
 }
 .dx-disc-text {
   max-width: 62ch;
+  transform: translateY(10px);
+  transition: transform 0.5s var(--dx-ease);
   /* The text sits beside its label, centred in a closed row's height, so the
      space above the first line equals the space below the last. */
   padding-block: calc((var(--dx-row) - var(--dx-body) * 1.6) / 2);
@@ -775,7 +780,7 @@
   --dx-line-strong: rgba(255, 255, 255, 0.3);
   --dx-coral: #ff2252; /* --color-brand */
   --dx-maroon: #3f0315; /* --color-ink, the page */
-  --dx-body: rgba(255, 255, 255, 0.7);
+  --dx-soft: rgba(255, 255, 255, 0.7); /* supporting text */
   position: relative;
   isolation: isolate;
   background: var(--dx-maroon);
@@ -890,7 +895,7 @@
 .dx-disco .dx-phase-blurb,
 .dx-disco .dx-quote,
 .dx-disco .dx-never-reason {
-  color: var(--dx-body);
+  color: var(--dx-soft);
 }
 .dx-disco .dx-body {
   color: rgba(255, 255, 255, 0.8);
@@ -921,7 +926,7 @@
   color: var(--dx-coral);
 }
 .dx-disco .dx-disc-btn {
-  color: var(--dx-body);
+  color: var(--dx-soft);
 }
 
 /* Hover on the linked boxes, and the box flash while the map builds in. */
