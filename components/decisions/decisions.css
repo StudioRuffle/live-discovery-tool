@@ -14,7 +14,7 @@
   --dx-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
   --dx-wide: 1240px; /* the widest the content runs */
   --dx-gutter: clamp(20px, 4cqw, 48px);
-  --dx-label: clamp(120px, 14cqw, 176px); /* the column the decision names sit in */
+  --dx-label: clamp(150px, 16.5cqw, 236px); /* the column the decision names sit in */
   container-type: inline-size;
   background: #000;
   color: #fff;
@@ -31,11 +31,7 @@
 .dx *::after {
   box-sizing: border-box;
 }
-.dx p,
-.dx h1,
-.dx h2,
-.dx h3,
-.dx ul {
+.dx :where(p, h1, h2, h3, ul) {
   margin: 0;
   padding: 0;
 }
@@ -75,14 +71,15 @@
 }
 .dx-pill {
   display: inline-block;
-  margin-top: clamp(24px, 2.6cqw, 36px);
-  padding: 11px 26px;
-  border-radius: 10px;
+  max-width: min(100%, 980px);
+  margin-top: clamp(28px, 3cqw, 44px);
+  padding: clamp(14px, 1.4cqw, 20px) clamp(24px, 3cqw, 44px);
+  border-radius: clamp(12px, 1.2cqw, 16px);
   background: rgba(255, 255, 255, 0.1);
-  font-size: clamp(13px, 1.1cqw, 15px);
+  font-size: clamp(14px, 1.3cqw, 18px);
+  line-height: 1.45;
   font-weight: 500;
   letter-spacing: -0.015em;
-  text-wrap: balance;
 }
 .dx-rise {
   animation: dx-rise 0.8s var(--dx-ease) backwards;
@@ -140,7 +137,7 @@
   right: 0;
   top: 50%;
   height: 1px;
-  background: var(--dx-line-strong);
+  background: var(--dx-line);
   transform-origin: left center;
 }
 .dx-plus {
@@ -175,7 +172,7 @@
 }
 .dx-conn i {
   position: absolute;
-  background: var(--dx-line-strong);
+  background: var(--dx-line);
 }
 .dx-v {
   width: 1px;
@@ -191,17 +188,30 @@
   top: 0;
   height: 38px;
 }
-.dx-h {
-  left: calc((100% - 2 * var(--dx-join)) / 6);
-  right: calc((100% - 2 * var(--dx-join)) / 6);
-  top: 38px;
-  height: 1px;
-  transform-origin: center;
+.dx-vt {
+  left: 50%;
+  top: 0;
+  height: 38px;
 }
 .dx-vc {
   left: 50%;
   top: 38px;
   height: 38px;
+}
+.dx-hl,
+.dx-hr {
+  top: 38px;
+  height: 1px;
+}
+.dx-hl {
+  left: calc((100% - 2 * var(--dx-join)) / 6);
+  width: calc(50% - (100% - 2 * var(--dx-join)) / 6);
+  transform-origin: left center;
+}
+.dx-hr {
+  right: calc((100% - 2 * var(--dx-join)) / 6);
+  width: calc(50% - (100% - 2 * var(--dx-join)) / 6);
+  transform-origin: right center;
 }
 .dx-arrow {
   position: absolute;
@@ -223,7 +233,8 @@
   margin-top: 0;
 }
 
-/* Boxes and connectors draw in once, when the map scrolls into view. */
+/* The map builds in as a sum: 1, plus 2, plus 3, then their stems drop, the bar
+   closes in from both ends and 4 lights up. Each piece's delay is its --d. */
 .dx-js .dx-flow:not(.dx-in) .dx-box {
   opacity: 0;
   transform: translateY(14px);
@@ -239,34 +250,58 @@
 .dx-js .dx-flow:not(.dx-in) .dx-v {
   transform: scaleY(0);
 }
-.dx-js .dx-flow:not(.dx-in) .dx-h {
+.dx-js .dx-flow:not(.dx-in) .dx-hl,
+.dx-js .dx-flow:not(.dx-in) .dx-hr {
   transform: scaleX(0);
 }
-.dx-box,
-.dx-box4 {
+.dx-box {
   transition: opacity 0.7s var(--dx-ease), transform 0.7s var(--dx-ease);
+  transition-delay: var(--d, 0s);
 }
 .dx-join-line {
-  transition: transform 0.6s var(--dx-ease);
+  transition: transform 0.55s var(--dx-ease);
+  transition-delay: var(--d, 0s);
 }
 .dx-plus,
 .dx-arrow {
-  transition: opacity 0.35s ease, scale 0.45s var(--dx-ease);
+  transition: opacity 0.3s ease, scale 0.5s var(--dx-ease);
+  transition-delay: var(--d, 0s);
 }
-.dx-v {
-  transition: transform 0.5s var(--dx-ease) 0.9s;
+.dx-v,
+.dx-hl,
+.dx-hr {
+  transition: transform 0.6s var(--dx-ease);
+  transition-delay: var(--d, 0s);
 }
-.dx-h {
-  transition: transform 0.7s var(--dx-ease) 1.2s;
+/* Each box flashes bright as it arrives, then settles to the resting grey. 4 flashes last and brightest. */
+.dx-in .dx-box {
+  animation: dx-flash 1.5s ease-out both;
+  animation-delay: var(--d, 0s);
 }
-.dx-vc {
-  transition-delay: 1.6s;
+.dx-in .dx-box4 {
+  animation-name: dx-flash-final;
+  animation-duration: 2s;
 }
-.dx-arrow {
-  transition-delay: 1.9s;
+@keyframes dx-flash {
+  0% {
+    border-color: rgba(255, 255, 255, 0.85);
+  }
+  100% {
+    border-color: var(--dx-line);
+  }
 }
-.dx-box4 {
-  transition-delay: 2s;
+@keyframes dx-flash-final {
+  0% {
+    border-color: rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.35);
+  }
+  35% {
+    box-shadow: 0 0 36px 0 rgba(255, 255, 255, 0.14);
+  }
+  100% {
+    border-color: var(--dx-line);
+    box-shadow: 0 0 0 0 rgba(255, 255, 255, 0);
+  }
 }
 
 /* Phases */
@@ -324,9 +359,9 @@
   align-items: start;
 }
 .dx-d-label {
-  padding: 6px 16px 0 0;
-  font-size: clamp(15px, 1.4cqw, 18px);
-  line-height: 1.25;
+  padding: 5px 20px 0 0;
+  font-size: clamp(20px, 1.9cqw, 27px);
+  line-height: 1.15;
 }
 .dx-call {
   font-size: clamp(21px, 2.1cqw, 28px);
@@ -650,7 +685,9 @@
   }
   .dx-v1,
   .dx-v3,
-  .dx-h {
+  .dx-vt,
+  .dx-hl,
+  .dx-hr {
     display: none;
   }
   .dx-vc {
@@ -679,12 +716,15 @@
     transition: none !important;
   }
   .dx-js .dx-flow:not(.dx-in) .dx-box,
-  .dx-js .dx-flow:not(.dx-in) .dx-box4,
   .dx-js .dx-flow:not(.dx-in) .dx-plus,
   .dx-js .dx-flow:not(.dx-in) .dx-arrow,
   .dx-js .dx-flow:not(.dx-in) .dx-join-line,
+  .dx-in .dx-box {
+    animation: none;
+  }
   .dx-js .dx-flow:not(.dx-in) .dx-v,
-  .dx-js .dx-flow:not(.dx-in) .dx-h {
+  .dx-js .dx-flow:not(.dx-in) .dx-hl,
+  .dx-js .dx-flow:not(.dx-in) .dx-hr {
     opacity: 1;
     transform: none;
     scale: 1;

@@ -183,8 +183,11 @@ function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; edi
   }, []);
 
   const [a, b, c, d] = data.phases;
+  // The build order: 1, +, 2, +, 3, the stems, the bar, then 4 (delays in seconds).
+  const at = (s: number) => ({ "--d": `${s}s` }) as React.CSSProperties;
+  const boxAt = [0, 0.85, 1.7];
   const box = (p: ViewPhase, i: number) => (
-    <div className="dx-box" style={{ transitionDelay: `${i * 120}ms` }}>
+    <div className="dx-box" style={at(boxAt[i])}>
       <h2 className="dx-display dx-box-title">
         <span>{p.order}.</span>
         <span>{p.name}</span>
@@ -194,8 +197,8 @@ function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; edi
   );
   const join = (i: number) => (
     <div className="dx-join" aria-hidden="true">
-      <i className="dx-join-line" style={{ transitionDelay: `${360 + i * 140}ms` }} />
-      <i className="dx-plus" style={{ transitionDelay: `${520 + i * 140}ms` }} />
+      <i className="dx-join-line" style={at(0.55 + i * 0.85)} />
+      <i className="dx-plus" style={at(0.9 + i * 0.85)} />
     </div>
   );
 
@@ -209,17 +212,19 @@ function Flow({ data, editing, editor }: { data: ViewData; editing: boolean; edi
         {c && box(c, 2)}
       </div>
       <div className="dx-conn" aria-hidden="true">
-        <i className="dx-v dx-v1" />
-        <i className="dx-h" />
-        <i className="dx-v dx-v3" />
-        <i className="dx-v dx-vc" />
-        <svg className="dx-arrow" width="15" height="15" viewBox="0 0 15 15" fill="none">
+        <i className="dx-v dx-v1" style={at(2.5)} />
+        <i className="dx-v dx-vt" style={at(2.5)} />
+        <i className="dx-v dx-v3" style={at(2.5)} />
+        <i className="dx-hl" style={at(3.05)} />
+        <i className="dx-hr" style={at(3.05)} />
+        <i className="dx-v dx-vc" style={at(3.65)} />
+        <svg className="dx-arrow" style={at(4.1)} width="15" height="15" viewBox="0 0 15 15" fill="none">
           <circle cx="7.5" cy="7.5" r="7" stroke="currentColor" />
           <path d="M4.8 6.4l2.7 2.9 2.7-2.9" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       </div>
       {d && (
-        <div className="dx-box dx-box4">
+        <div className="dx-box dx-box4" style={at(4.25)}>
           <h2 className="dx-display dx-box-title">
             <span>{d.order}.</span>
             <span>{d.name}</span>
