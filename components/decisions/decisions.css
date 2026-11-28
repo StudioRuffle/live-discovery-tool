@@ -1,19 +1,28 @@
 /* The decisions page. Black ground, white type, the display face for titles and
    Inter Light for everything else, taken from the Studio Ruffle Figma file.
-   Everything is prefixed dx- so it can't touch the rest of the app. */
+   Everything is prefixed dx- so it can't touch the rest of the app.
+
+   Sizes scale with the width of the page itself (container units), so the
+   same page reads well on a wide screen, in a narrow editor column and on a
+   phone. The Figma sizes are the floor; wide screens get larger type and a
+   wider layout. */
 
 .dx {
   --dx-line: rgba(255, 255, 255, 0.2);
   --dx-line-strong: rgba(255, 255, 255, 0.45);
   --dx-dim: rgba(255, 255, 255, 0.72);
   --dx-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --dx-wide: 1240px; /* the widest the content runs */
+  --dx-gutter: clamp(20px, 4cqw, 48px);
+  --dx-label: clamp(120px, 14cqw, 176px); /* the column the decision names sit in */
+  container-type: inline-size;
   background: #000;
   color: #fff;
   min-height: 100vh;
   font-family: var(--font-inter), Inter, ui-sans-serif, system-ui, sans-serif;
   font-weight: 300;
   line-height: 1.4;
-  padding-bottom: 140px;
+  padding-bottom: 160px;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
@@ -44,35 +53,35 @@
 
 /* Opening */
 .dx-hero {
-  max-width: 900px;
+  max-width: 1200px;
   margin: 0 auto;
-  padding: 120px 20px 0;
+  padding: clamp(96px, 11cqw, 150px) var(--dx-gutter) 0;
   text-align: center;
 }
 .dx-eyebrow {
-  font-size: 12px;
+  font-size: clamp(12px, 1cqw, 14px);
   letter-spacing: 0.4em;
   text-transform: uppercase;
   font-weight: 300;
 }
 .dx-headline {
-  margin: 26px auto 0;
-  max-width: 840px;
+  margin: clamp(22px, 2.4cqw, 34px) auto 0;
+  max-width: 1120px;
   font-family: var(--font-raghero), var(--font-inter), Inter, sans-serif;
   font-weight: 400;
-  font-size: clamp(27px, 5.2vw, 40px);
-  line-height: 1.22;
+  font-size: clamp(26px, 3.7cqw, 54px);
+  line-height: 1.2;
   text-wrap: balance;
 }
 .dx-pill {
   display: inline-block;
-  margin-top: 26px;
-  padding: 9px 22px;
-  border-radius: 9px;
+  margin-top: clamp(24px, 2.6cqw, 36px);
+  padding: 11px 26px;
+  border-radius: 10px;
   background: rgba(255, 255, 255, 0.1);
-  font-size: 12px;
+  font-size: clamp(13px, 1.1cqw, 15px);
   font-weight: 500;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 .dx-rise {
@@ -91,33 +100,34 @@
 
 /* The map of the four phases */
 .dx-flow {
-  max-width: 775px;
-  margin: 88px auto 0;
-  padding: 0 16px;
+  --dx-join: clamp(26px, 4cqw, 64px);
+  max-width: 1180px;
+  margin: clamp(64px, 8cqw, 110px) auto 0;
+  padding: 0 var(--dx-gutter);
 }
 .dx-flow-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(28px, 8vw, 65px) minmax(0, 1fr) clamp(28px, 8vw, 65px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) var(--dx-join) minmax(0, 1fr) var(--dx-join) minmax(0, 1fr);
 }
 .dx-box {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  min-height: 249px;
-  padding: 26px 22px 24px;
+  gap: 16px;
+  min-height: clamp(250px, 28cqw, 330px);
+  padding: clamp(22px, 2.2cqw, 30px) clamp(20px, 2cqw, 28px);
   border: 1px solid var(--dx-line);
-  border-radius: 16px;
+  border-radius: 18px;
 }
 .dx-box-title {
   display: flex;
   flex-direction: column;
-  font-size: 22px;
-  line-height: 1.08;
+  font-size: clamp(21px, 1.75cqw, 25px);
+  line-height: 1.1;
 }
 .dx-box-text {
   margin-top: auto;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: clamp(13px, 1.3cqw, 16px);
+  line-height: 1.55;
 }
 .dx-join {
   position: relative;
@@ -135,8 +145,8 @@
 }
 .dx-plus {
   position: relative;
-  width: 15px;
-  height: 15px;
+  width: 17px;
+  height: 17px;
   border: 1px solid #fff;
   border-radius: 50%;
   background: #000;
@@ -151,16 +161,16 @@
   transform: translate(-50%, -50%);
 }
 .dx-plus::before {
-  width: 7px;
+  width: 8px;
   height: 1px;
 }
 .dx-plus::after {
   width: 1px;
-  height: 7px;
+  height: 8px;
 }
 .dx-conn {
   position: relative;
-  height: 65px;
+  height: 76px;
   color: #fff;
 }
 .dx-conn i {
@@ -172,49 +182,45 @@
   transform-origin: top center;
 }
 .dx-v1 {
-  left: 13.87%;
+  left: calc((100% - 2 * var(--dx-join)) / 6);
   top: 0;
-  height: 32px;
+  height: 38px;
 }
 .dx-v3 {
-  right: 13.87%;
+  right: calc((100% - 2 * var(--dx-join)) / 6);
   top: 0;
-  height: 32px;
+  height: 38px;
 }
 .dx-h {
-  left: 13.87%;
-  right: 13.87%;
-  top: 32px;
+  left: calc((100% - 2 * var(--dx-join)) / 6);
+  right: calc((100% - 2 * var(--dx-join)) / 6);
+  top: 38px;
   height: 1px;
   transform-origin: center;
 }
 .dx-vc {
   left: 50%;
-  top: 32px;
-  height: 33px;
+  top: 38px;
+  height: 38px;
 }
 .dx-arrow {
   position: absolute;
   left: 50%;
-  top: 25px;
+  top: 29px;
   transform: translateX(-50%);
   background: #000;
   border-radius: 50%;
 }
 .dx-box4 {
   display: grid;
-  grid-template-columns: minmax(0, 250px) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 0.34fr) minmax(0, 1fr);
   align-items: center;
-  gap: 18px;
-  min-height: 99px;
-  padding: 18px 29px;
-  border-color: rgba(255, 255, 255, 0.2);
+  gap: 24px;
+  min-height: clamp(104px, 11cqw, 132px);
+  padding: 22px clamp(24px, 3.4cqw, 44px);
 }
 .dx-box4 .dx-box-text {
   margin-top: 0;
-}
-.dx-box4 .dx-box-title {
-  flex-direction: column;
 }
 
 /* Boxes and connectors draw in once, when the map scrolls into view. */
@@ -235,10 +241,6 @@
 }
 .dx-js .dx-flow:not(.dx-in) .dx-h {
   transform: scaleX(0);
-}
-.dx-js .dx-flow:not(.dx-in) .dx-box4 {
-  opacity: 0;
-  transform: translateY(14px);
 }
 .dx-box,
 .dx-box4 {
@@ -269,44 +271,41 @@
 
 /* Phases */
 .dx-phase {
-  margin-top: 72px;
-  padding: 80px 20px 0;
+  margin-top: clamp(64px, 7cqw, 100px);
+  padding: clamp(64px, 7cqw, 104px) var(--dx-gutter) 0;
   border-top: 1px solid var(--dx-line);
 }
 .dx-phase-in {
-  max-width: 900px;
+  max-width: var(--dx-wide);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  column-gap: clamp(40px, 9vw, 110px);
-  padding-bottom: 20px;
+  grid-template-columns: minmax(240px, 0.36fr) minmax(0, 1fr);
+  column-gap: clamp(40px, 8cqw, 130px);
+  padding-bottom: 24px;
 }
 .dx-side {
   position: sticky;
-  top: 96px;
+  top: 110px;
   align-self: start;
 }
 .dx-phase-title {
   display: flex;
   flex-direction: column;
-  font-size: clamp(30px, 4vw, 35px);
-  line-height: 1.12;
+  font-size: clamp(32px, 3.9cqw, 54px);
+  line-height: 1.08;
 }
 .dx-phase-blurb {
-  margin-top: 28px;
-  max-width: 280px;
-  font-size: 20px;
-  line-height: 1.3;
+  margin-top: clamp(22px, 2.4cqw, 34px);
+  max-width: 320px;
+  font-size: clamp(18px, 1.7cqw, 23px);
+  line-height: 1.35;
   text-wrap: pretty;
 }
 
 /* Decisions */
 .dx-decision {
-  padding: 22px 0 56px;
+  padding: clamp(24px, 2.4cqw, 32px) 0 clamp(52px, 5cqw, 72px);
   border-top: 1px solid var(--dx-line);
-}
-.dx-decision:first-child {
-  padding-top: 21px;
 }
 .dx-js:not(.dx-edit) .dx-decision {
   transition: opacity 0.6s ease;
@@ -321,17 +320,18 @@
 }
 .dx-d-main {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1fr);
+  grid-template-columns: var(--dx-label) minmax(0, 1fr);
   align-items: start;
 }
 .dx-d-label {
-  padding: 4px 12px 0 0;
-  font-size: 15px;
-  line-height: 1.3;
+  padding: 6px 16px 0 0;
+  font-size: clamp(15px, 1.4cqw, 18px);
+  line-height: 1.25;
 }
 .dx-call {
-  font-size: 20px;
-  line-height: 1.45;
+  font-size: clamp(21px, 2.1cqw, 28px);
+  line-height: 1.38;
+  letter-spacing: -0.005em;
   text-wrap: pretty;
 }
 .dx-waiting {
@@ -341,22 +341,22 @@
   border-top: 1px solid var(--dx-line);
 }
 .dx-d-main + .dx-disc {
-  margin-top: 20px;
+  margin-top: clamp(22px, 2.2cqw, 30px);
 }
 .dx-disc-btn {
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  height: 35px;
+  height: 46px;
   padding: 0;
   border: 0;
   background: none;
   color: #fff;
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
 }
@@ -370,8 +370,8 @@
 }
 .dx-disc-icon {
   position: relative;
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
   transition: transform 0.4s var(--dx-ease);
 }
 .dx-disc-icon::before,
@@ -384,12 +384,12 @@
   transform: translate(-50%, -50%);
 }
 .dx-disc-icon::before {
-  width: 8px;
+  width: 10px;
   height: 1px;
 }
 .dx-disc-icon::after {
   width: 1px;
-  height: 8px;
+  height: 10px;
   transition: transform 0.4s var(--dx-ease);
 }
 .dx-disc[data-open="true"] .dx-disc-icon::after {
@@ -410,61 +410,61 @@
   min-height: 0;
 }
 .dx-disc-text {
-  margin-left: 132px;
-  padding: 2px 0 20px;
+  margin-left: var(--dx-label);
+  max-width: 62ch;
+  padding: 2px 0 24px;
 }
 .dx-body {
-  font-size: 14px;
-  line-height: 1.55;
-  color: rgba(255, 255, 255, 0.88);
+  font-size: clamp(16px, 1.45cqw, 18px);
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.9);
   text-wrap: pretty;
 }
 .dx-quote-wrap {
-  margin-top: 14px;
+  margin-top: 18px;
 }
 .dx-quote {
-  font-size: 14px;
-  line-height: 1.55;
-  color: rgba(255, 255, 255, 0.72);
+  font-size: clamp(16px, 1.45cqw, 18px);
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.7);
   text-wrap: pretty;
-}
-.dx-quote:not(.dx-input)::after {
-  content: "";
 }
 
 /* Never do */
 .dx-never {
-  max-width: 940px;
-  margin: 56px auto 0;
-  padding: 0 20px;
+  max-width: calc(var(--dx-wide) + 2 * var(--dx-gutter));
+  margin: clamp(56px, 6cqw, 90px) auto 0;
+  padding: 0 var(--dx-gutter);
 }
 .dx-never-box {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
-  column-gap: clamp(32px, 7vw, 70px);
-  padding: 56px clamp(24px, 5vw, 54px) 40px;
-  border-radius: 24px;
+  grid-template-columns: minmax(240px, 0.36fr) minmax(0, 1fr);
+  column-gap: clamp(40px, 8cqw, 130px);
+  padding: clamp(40px, 5cqw, 72px) clamp(24px, 4cqw, 64px) clamp(28px, 3cqw, 44px);
+  border-radius: 28px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
-.dx-never-box .dx-phase-blurb {
-  font-size: 18px;
+.dx-never-box .dx-side {
+  top: 110px;
 }
 .dx-never-item {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr);
-  column-gap: 18px;
-  padding: 24px 0;
+  grid-template-columns: 18px minmax(0, 1fr);
+  column-gap: 20px;
+  padding: clamp(22px, 2.2cqw, 30px) 0;
   border-top: 1px solid var(--dx-line);
-  font-size: 18px;
+  font-size: clamp(18px, 1.7cqw, 22px);
   line-height: 1.45;
 }
 .dx-never-item:first-child {
   border-top: 0;
-  padding-top: 4px;
+  padding-top: 6px;
 }
 .dx-never-icon {
-  margin-top: 4px;
+  width: 18px;
+  height: 18px;
+  margin-top: 5px;
   opacity: 0.85;
 }
 .dx-never-item strong {
@@ -527,19 +527,19 @@
   align-items: center;
   gap: 10px;
   margin-top: 6px;
-  padding-left: 132px;
+  padding-left: var(--dx-label);
 }
 .dx-bar-input {
   flex: 1 1 220px;
   min-width: 0;
-  height: 34px;
+  height: 36px;
   padding: 0 12px;
   border: 1px solid var(--dx-line);
   border-radius: 9px;
   background: transparent;
   color: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
 }
 .dx-bar-input::placeholder {
   color: rgba(255, 255, 255, 0.35);
@@ -549,14 +549,14 @@
   border-color: var(--dx-line-strong);
 }
 .dx-btn {
-  height: 34px;
+  height: 36px;
   padding: 0 16px;
   border: 0;
   border-radius: 9px;
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
   cursor: pointer;
   transition: background-color 0.2s ease;
@@ -572,12 +572,12 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--dx-dim);
 }
 .dx-err {
   flex-basis: 100%;
-  font-size: 13px;
+  font-size: 14px;
   color: #ff8aa3;
 }
 .dx-link {
@@ -587,40 +587,39 @@
   background: none;
   color: var(--dx-dim);
   font: inherit;
-  font-size: 13px;
+  font-size: 14px;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
 }
 
-/* Narrow screens: one column, titles no longer pinned. */
-@media (max-width: 860px) {
+/* Narrower pages (a tablet, the editor column): one column, titles no longer pinned. */
+@container (max-width: 900px) {
   .dx-phase-in,
   .dx-never-box {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 36px;
   }
-  .dx-side {
+  .dx-side,
+  .dx-never-box .dx-side {
     position: static;
   }
   .dx-phase-blurb {
-    max-width: 36ch;
+    max-width: 40ch;
     margin-top: 16px;
   }
   .dx-d-main {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 8px;
   }
-  .dx-disc-text,
-  .dx-bar {
+  .dx-disc-text {
     margin-left: 0;
-    padding-left: 0;
   }
   .dx-bar {
     padding-left: 0;
   }
 }
-@media (max-width: 640px) {
+@container (max-width: 640px) {
   .dx-flow-row {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0;
@@ -663,6 +662,10 @@
   }
   .dx-box4 {
     grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .dx-box-text {
+    font-size: 15px;
   }
 }
 

@@ -13,7 +13,7 @@ import { themeCss } from "@/lib/brand/theme";
 import { loadTheme } from "@/lib/brand/theme-server";
 import { PHASES } from "@/lib/phases";
 import { DecisionsView, type ViewData } from "@/components/decisions/decisions-view";
-import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
+import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
 
 // The client-facing strategy: a private link, no login. Reads only what a
 // client should see (the finalised wording), never drafts, notes to the team
@@ -46,7 +46,7 @@ async function load(token: string) {
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
   const data = await load((await params).token);
-  const title = data ? `${data.name} brand strategy` : "Brand strategy";
+  const title = data ? `${shortBrand(data.name)} brand strategy` : "Brand strategy";
   return {
     title,
     description: "A brand strategy prepared by Studio Ruffle.",
@@ -83,13 +83,13 @@ export default async function SharedStrategy({ params }: { params: Promise<{ tok
   if (data.format === "decisions") {
     const overview = data.content.get(OVERVIEW_ID) as unknown as OverviewContent | undefined;
     const view: ViewData = {
-      brand: data.name,
+      brand: shortBrand(data.name),
       headline: overview?.headline ?? "",
       phases: PHASE_ORDER.map((phase, i) => ({
         id: phase,
         order: i + 1,
         name: PHASE_NAME[phase],
-        blurb: blurb(phase, data.name),
+        blurb: blurb(phase, shortBrand(data.name)),
         summary: overview?.phases?.[phase] ?? "",
         decisions: DECISIONS.filter((d) => d.phase === phase).map((d) => ({
           id: d.id,

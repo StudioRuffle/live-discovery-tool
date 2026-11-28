@@ -157,6 +157,13 @@ export const PHASE_NAME: Record<PhaseId, string> = {
   how_you_show_up: "How You Show Up",
 };
 
+// The brand's own name, for sentences like "Where is EDGE going". A project is often named
+// "EDGE Brand Strategy - Official", which would read badly in a sentence.
+export function shortBrand(projectName: string): string {
+  const short = projectName.replace(/\s*[-\u2013\u2014:|]?\s*brand\s+strategy\b.*$/i, "").trim();
+  return short || projectName.trim();
+}
+
 export function blurb(phase: PhaseId, brand: string): string {
   return PHASE_BLURB[phase].replace("{brand}", brand);
 }

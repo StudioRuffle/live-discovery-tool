@@ -5,7 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createAnthropic } from "@/lib/brand/anthropic-client";
 import type { Evidence } from "@/lib/brand/evidence";
 import type { GenerationDoc } from "@/lib/brand/generate";
-import { DECISIONS, OVERVIEW_ID, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
+import { DECISIONS, OVERVIEW_ID, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
 import { writeDecision, writeOverview } from "@/lib/brand/generate-decisions";
 import { requireFacilitator } from "../actions";
 
@@ -62,7 +62,7 @@ async function loadInput(supabase: Supabase, strategyId: string) {
   return {
     strategy,
     input: {
-      projectName: (project?.name as string) ?? "Brand strategy",
+      projectName: shortBrand((project?.name as string) ?? "Brand strategy"),
       context: (project?.context as string | null) ?? null,
       evidence: strategy.evidence as Evidence,
       docs,

@@ -8,7 +8,7 @@ import { deleteStrategy } from "../../../strategy-actions";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { StrategyDraft, type DraftSection } from "./strategy-draft";
 import { DecisionsEditor, type DecisionRow, type OverviewRow } from "./decisions-editor";
-import { DECISIONS, OVERVIEW_ID, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
+import { DECISIONS, OVERVIEW_ID, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
 
 export const dynamic = "force-dynamic";
 
@@ -103,7 +103,7 @@ export default async function StrategyPage({
         {isDecisions ? (
           <DecisionsEditor
             strategyId={strategyId}
-            brand={projectName}
+            brand={shortBrand(projectName)}
             rows={decisionRows}
             overview={overview}
             pendingImages={undescribedImages(evidence).length}
