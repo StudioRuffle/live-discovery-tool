@@ -41,7 +41,7 @@ async function load(token: string) {
   const content = new Map<string, SectionContent>();
   for (const r of rows ?? []) if (r.content) content.set(r.section_id as string, r.content as SectionContent);
   const theme = await loadTheme(supabase, strategy.project_id as string);
-  return { updating: false as const, name, finalisedAt: evidence.finalisedAt, content, theme, format: evidence.format };
+  return { updating: false as const, name, finalisedAt: evidence.finalisedAt, content, theme, format: evidence.format, look: evidence.look };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -68,8 +68,9 @@ function phaseLines(points: string[]) {
 
 export default async function SharedStrategy({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ look?: string }> }) {
   const token = (await params).token;
-  // ?look=discovery shows the same strategy in the discovery tool's look (a trial).
-  const look = (await searchParams).look === "discovery" ? "discovery" : "plain";
+  // Which look the client sees is set on the draft (Branded or Brandless). ?look=discovery or
+  // ?look=plain overrides it, so either version can be previewed from the same link.
+  const asked = (await searchParams).look;
   const data = await load(token);
   if (!data) notFound();
   if (data.updating) {
@@ -83,6 +84,7 @@ export default async function SharedStrategy({ params, searchParams }: { params:
   }
 
   if (data.format === "decisions") {
+    const look = asked === "discovery" || asked === "branded" ? "discovery" : asked === "plain" || asked === "brandless" ? "plain" : data.look === "branded" ? "discovery" : "plain";
     const overview = data.content.get(OVERVIEW_ID) as unknown as OverviewContent | undefined;
     const view: ViewData = {
       brand: shortBrand(data.name),

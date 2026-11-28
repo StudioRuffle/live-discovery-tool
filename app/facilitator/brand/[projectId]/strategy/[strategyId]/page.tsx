@@ -109,6 +109,7 @@ export default async function StrategyPage({
             pendingImages={undescribedImages(evidence).length}
             finalisedAt={evidence.finalisedAt ?? null}
             shareToken={evidence.shareToken ?? null}
+            look={evidence.look ?? "brandless"}
           />
         ) : (
           <StrategyDraft strategyId={strategyId} sections={sections} pendingImages={undescribedImages(evidence).length} finalisedAt={evidence.finalisedAt ?? null} shareToken={evidence.shareToken ?? null} />

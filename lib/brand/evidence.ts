@@ -64,6 +64,8 @@ export interface Evidence {
   // Set when the draft has been finalised (read-only until reopened).
   // "decisions" for drafts written as the fourteen-decision strategy; absent for the older seventeen-section drafts.
   format?: "decisions";
+  // How the client page looks for a decisions draft: "brandless" is the plain black-and-white page, "branded" is the Studio Ruffle red look. Absent means brandless.
+  look?: "branded" | "brandless";
   finalisedAt?: string;
   // Unguessable token in the public link for the finalised strategy (/s/<token>). Removed to switch the link off.
   shareToken?: string;

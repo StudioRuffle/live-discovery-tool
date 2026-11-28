@@ -228,3 +228,19 @@ export async function reopenDecisions(strategyId: string): Promise<{ ok: boolean
   const { error: saveError } = await supabase.from("brand_strategies").update({ evidence: rest }).eq("id", strategyId);
   return saveError ? { ok: false, error: saveError.message } : { ok: true };
 }
+
+// Chooses how the client page looks: brandless (plain black and white) or
+// branded (the Studio Ruffle red look). It can be changed at any time, even
+// after the strategy is finalised and shared; the link stays the same.
+export async function setStrategyLook(input: { strategyId: string; look: "branded" | "brandless" }): Promise<{ ok: boolean; error?: string; look?: "branded" | "brandless" }> {
+  await requireFacilitator();
+  if (input.look !== "branded" && input.look !== "brandless") return { ok: false, error: "Unknown look" };
+  const supabase = createAdminClient();
+  const { data: strategy, error } = await supabase.from("brand_strategies").select("evidence").eq("id", input.strategyId).single();
+  if (error || !strategy) return { ok: false, error: error?.message ?? "Draft not found" };
+  const { error: saveError } = await supabase
+    .from("brand_strategies")
+    .update({ evidence: { ...(strategy.evidence as Evidence), look: input.look } })
+    .eq("id", input.strategyId);
+  return saveError ? { ok: false, error: saveError.message } : { ok: true, look: input.look };
+}

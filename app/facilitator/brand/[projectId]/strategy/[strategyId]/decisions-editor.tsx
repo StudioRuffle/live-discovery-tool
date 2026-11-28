@@ -6,7 +6,7 @@ import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, type DecisionCo
 import { SITE_URL } from "@/lib/site-config";
 import type { PhaseId } from "@/lib/types";
 import { createShareLink, describeDraftImages, revokeShareLink } from "../../../strategy-actions";
-import { finaliseDecisions, generateDecision, generateOverview, reopenDecisions, saveDecision, saveOverview } from "../../../decision-actions";
+import { finaliseDecisions, generateDecision, generateOverview, reopenDecisions, saveDecision, saveOverview, setStrategyLook } from "../../../decision-actions";
 
 type Status = "pending" | "generating" | "done" | "error";
 
@@ -42,6 +42,7 @@ export function DecisionsEditor({
   pendingImages,
   finalisedAt: initialFinalisedAt,
   shareToken: initialShareToken,
+  look: initialLook,
 }: {
   strategyId: string;
   brand: string;
@@ -50,6 +51,7 @@ export function DecisionsEditor({
   pendingImages: number;
   finalisedAt: string | null;
   shareToken: string | null;
+  look: "branded" | "brandless";
 }) {
   const [decisions, setDecisions] = useState<Record<string, DecisionRow>>(() => Object.fromEntries(rows.map((r) => [r.id, r])));
   const [overview, setOverview] = useState<OverviewRow>(initialOverview);
@@ -60,6 +62,8 @@ export function DecisionsEditor({
   const [finalisedAt, setFinalisedAt] = useState<string | null>(initialFinalisedAt);
   const [shareToken, setShareToken] = useState<string | null>(initialShareToken);
   const [copied, setCopied] = useState(false);
+  const [look, setLook] = useState<"branded" | "brandless">(initialLook);
+  const [savingLook, setSavingLook] = useState(false);
 
   // The latest state, readable from handlers that fire after a re-render (a
   // field's blur runs right after its last keystroke).
@@ -243,6 +247,20 @@ export function DecisionsEditor({
     else setError(r.error ?? "Couldn't turn it off.");
   }
 
+  async function chooseLook(next: "branded" | "brandless") {
+    if (next === look || savingLook) return;
+    const previous = look;
+    setLook(next);
+    setSavingLook(true);
+    setError(null);
+    const r = await setStrategyLook({ strategyId, look: next });
+    setSavingLook(false);
+    if (!r.ok) {
+      setLook(previous);
+      setError(r.error ?? "Couldn't change the look.");
+    }
+  }
+
   const shareUrl = shareToken ? `${SITE_URL}/s/${shareToken}` : "";
   async function copyShare() {
     try {
@@ -322,6 +340,42 @@ export function DecisionsEditor({
         {error && <span className="text-sm text-red-300">{error}</span>}
       </div>
 
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 print:hidden">
+        <span className="text-sm text-white/60">Client page look</span>
+        <div role="group" aria-label="Client page look" className="flex shrink-0 items-center rounded-xl border border-white/15 p-0.5">
+          {(
+            [
+              ["brandless", "Brandless"],
+              ["branded", "Branded"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => void chooseLook(value)}
+              disabled={savingLook}
+              aria-pressed={look === value}
+              className={`rounded-lg px-3.5 py-1 text-sm font-medium transition disabled:opacity-60 ${look === value ? "bg-brand text-ink" : "text-white/60 hover:text-white"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="text-sm text-white/45">
+          {look === "branded" ? "The Studio Ruffle red look." : "Plain black and white, no branding."}
+        </span>
+        {shareToken && (
+          <span className="flex items-center gap-3 text-sm">
+            <a href={`${shareUrl}?look=plain`} target="_blank" rel="noreferrer" className="text-white/60 underline hover:text-white">
+              Preview brandless
+            </a>
+            <a href={`${shareUrl}?look=discovery`} target="_blank" rel="noreferrer" className="text-white/60 underline hover:text-white">
+              Preview branded
+            </a>
+          </span>
+        )}
+      </div>
+
       {!locked && written === 0 && !running && (
         <p className="max-w-2xl text-white/60">
           Writes fourteen decisions under the four phases, plus the headline, a summary per phase and a Never do list, from the answers and documents in this draft. Then edit anything right on the page.
@@ -329,7 +383,7 @@ export function DecisionsEditor({
       )}
 
       <div className="overflow-hidden rounded-2xl border border-white/10">
-        <DecisionsView data={view} editor={locked ? undefined : editor} />
+        <DecisionsView data={view} editor={locked ? undefined : editor} look={look === "branded" ? "discovery" : "plain"} />
       </div>
     </div>
   );
