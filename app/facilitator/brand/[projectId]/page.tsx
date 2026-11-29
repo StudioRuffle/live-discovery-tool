@@ -11,6 +11,8 @@ import { DeleteDraftButton } from "./strategy/[strategyId]/delete-draft-button";
 import { DeleteDocumentButton } from "./delete-document-button";
 import { DeleteProjectButton } from "./delete-project-button";
 import { DocumentUpload } from "./document-upload";
+import { LogoForm } from "./logo-form";
+import { findLogo } from "@/lib/brand/logo";
 import { WebLinkForm } from "./web-link-form";
 import { SubmitButton } from "@/components/submit-button";
 
@@ -87,6 +89,7 @@ export default async function BrandProjectPage({ params }: { params: Promise<{ p
   const projectContext = (contextRes.data?.context as string | null) ?? "";
   const strategies = (strategiesRes.data ?? []) as { id: string; name: string; created_at: string }[];
   const hasApiKey = Boolean(process.env.ANTHROPIC_API_KEY);
+  const hasLogo = Boolean(await findLogo(supabase, projectId));
 
   const pickedIds = new Set((picked ?? []).map((p) => p.session_id as string));
   const documents = (docs ?? []) as DocumentRow[];
@@ -261,7 +264,16 @@ export default async function BrandProjectPage({ params }: { params: Promise<{ p
           )}
         </Section>
 
-        <Section title="5. Generate">
+        <Section title="5. Client logo (optional)">
+          <p className="text-sm text-white/60">
+            Shown in the top bar of the client&apos;s strategy page, on the brandless and the branded version. Without one, the
+            brandless page shows the brand&apos;s name and the branded page shows the Studio Ruffle mark. A white or light logo on a
+            transparent background suits the dark page best (PNG, SVG, WebP or JPG, up to 3MB).
+          </p>
+          <LogoForm projectId={projectId} hasLogo={hasLogo} />
+        </Section>
+
+        <Section title="6. Generate">
           {!hasApiKey && (
             <p className="text-sm text-amber-300/90">
               No Anthropic API key found. Add <code className="rounded bg-white/10 px-1.5 py-0.5">ANTHROPIC_API_KEY</code> to

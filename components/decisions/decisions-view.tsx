@@ -3,7 +3,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
-import { DecisionsNav, type ReadMode } from "./decisions-nav";
+import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
 import "./decisions.css";
 
 // Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
@@ -58,7 +58,7 @@ const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built 
 // client-facing discovery tool's colours: maroon ground with the grain glow, frosted maroon panels, coral titles.
 export type Look = "plain" | "discovery";
 
-export function DecisionsView({ data, editor, look = "plain", nav = false }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean }) {
+export function DecisionsView({ data, editor, look = "plain", nav = false, logoUrl }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean; logoUrl?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const editing = Boolean(editor);
   const disco = look === "discovery" && !editing;
@@ -82,6 +82,22 @@ export function DecisionsView({ data, editor, look = "plain", nav = false }: { d
     return () => io.disconnect();
   }, [editing, data.phases]);
 
+  // A soft light follows the pointer across the glass panels (mouse and trackpad only).
+  useEffect(() => {
+    const el = root.current;
+    if (!el || editing) return;
+    if (!window.matchMedia("(hover: hover) and (pointer: fine)").matches || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const onMove = (e: PointerEvent) => {
+      const panel = (e.target as Element).closest<HTMLElement>(".dx-box, .dx-never-box, .dx-close-card");
+      if (!panel) return;
+      const r = panel.getBoundingClientRect();
+      panel.style.setProperty("--mx", `${e.clientX - r.left}px`);
+      panel.style.setProperty("--my", `${e.clientY - r.top}px`);
+    };
+    el.addEventListener("pointermove", onMove, { passive: true });
+    return () => el.removeEventListener("pointermove", onMove);
+  }, [editing]);
+
   return (
     <ReadContext.Provider value={mode}>
     <div ref={root} className={`dx${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}${nav && !editing ? " dx-has-nav" : ""}`}>
@@ -92,6 +108,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false }: { d
             .map((p) => ({ id: p.id, order: p.order, label: p.name }))}
           branded={disco}
           title={data.brand}
+          logoUrl={logoUrl}
           mode={mode}
           onMode={setMode}
         />
@@ -108,7 +125,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false }: { d
           {data.brand} Brand Strategy
         </p>
         <h1 className="dx-headline dx-rise" style={{ animationDelay: "90ms" }}>
-          {disco && data.headline.includes(":") ? (
+          {!editing && data.headline.includes(":") ? (
             <span className="dx-text">
               {data.headline.slice(0, data.headline.indexOf(":") + 1)} <span className="dx-hl-accent">{data.headline.slice(data.headline.indexOf(":") + 1).trim()}</span>
             </span>
@@ -196,6 +213,26 @@ export function DecisionsView({ data, editor, look = "plain", nav = false }: { d
           </div>
         </section>
       )}
+
+      {nav && !editing && (
+        <section className="dx-close" aria-labelledby="close-t">
+          <div className="dx-close-card">
+            <p className="dx-eyebrow">{data.brand} Brand Strategy</p>
+            <h2 id="close-t" className="dx-display dx-close-title">
+              The whole strategy, in one place.
+            </h2>
+            <p className="dx-close-text">Save it as a PDF to share with your team, or start again from the top.</p>
+            <div className="dx-close-actions">
+              <button type="button" className="dx-close-btn dx-close-primary" onClick={() => window.print()}>
+                Download PDF
+              </button>
+              <a href="#top" className="dx-close-btn" onClick={(e) => scrollToId(e, "top")}>
+                Back to top
+              </a>
+            </div>
+          </div>
+        </section>
+      )}
     </div>
     </ReadContext.Provider>
   );
@@ -217,7 +254,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
           io.disconnect();
         }
       },
-      { threshold: 0.25 }
+      { rootMargin: "0px 0px -35% 0px", threshold: 0 } // starts once the map reaches the upper two thirds of the screen, so it is watched
     );
     io.observe(el);
     return () => io.disconnect();
@@ -351,13 +388,16 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
       <Disclosure label="Proof" forceOpen={editing}>
         <Field value={c.proof} editable={editing} onChange={(v) => set({ proof: v })} onBlur={commit} className="dx-body" placeholder="The proof" />
         {(c.quote || editing) && (
-          <div className="dx-quote-wrap">
+          <figure className="dx-quote-wrap">
+            <span className="dx-qmark" aria-hidden="true">
+              &ldquo;
+            </span>
             {editing ? (
               <Field value={c.quote?.text ?? ""} editable onChange={(v) => editor?.onQuote(d.id, v)} onBlur={commit} className="dx-quote" placeholder="A quote (optional)" />
             ) : (
-              c.quote && <p className="dx-quote">&ldquo;{c.quote.text}&rdquo;</p>
+              c.quote && <blockquote className="dx-quote">{c.quote.text}</blockquote>
             )}
-          </div>
+          </figure>
         )}
       </Disclosure>
       {editor && (

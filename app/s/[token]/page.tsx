@@ -11,6 +11,7 @@ import type { SectionContent } from "@/lib/brand/generate";
 import { SECTIONS } from "@/lib/brand/sections";
 import { themeCss } from "@/lib/brand/theme";
 import { loadTheme } from "@/lib/brand/theme-server";
+import { findLogo } from "@/lib/brand/logo";
 import { PHASES } from "@/lib/phases";
 import { DecisionsView, type ViewData } from "@/components/decisions/decisions-view";
 import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
@@ -41,7 +42,8 @@ async function load(token: string) {
   const content = new Map<string, SectionContent>();
   for (const r of rows ?? []) if (r.content) content.set(r.section_id as string, r.content as SectionContent);
   const theme = await loadTheme(supabase, strategy.project_id as string);
-  return { updating: false as const, name, finalisedAt: evidence.finalisedAt, content, theme, format: evidence.format, look: evidence.look };
+  const hasLogo = Boolean(await findLogo(supabase, strategy.project_id as string));
+  return { updating: false as const, name, finalisedAt: evidence.finalisedAt, content, theme, format: evidence.format, look: evidence.look, hasLogo };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -103,7 +105,7 @@ export default async function SharedStrategy({ params, searchParams }: { params:
       })),
       never: overview?.never ?? [],
     };
-    return <DecisionsView data={view} look={look} nav />;
+    return <DecisionsView data={view} look={look} nav logoUrl={data.hasLogo ? `/s/${token}/logo` : undefined} />;
   }
 
   const { css: themeStyles, links: fontLinks } = themeCss(data.theme, (slot) => `/s/${token}/font/${slot}`);

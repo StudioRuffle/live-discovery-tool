@@ -53,7 +53,8 @@
 .dx-hero {
   max-width: 1200px;
   margin: 0 auto;
-  padding: clamp(96px, 11cqw, 150px) var(--dx-gutter) 0;
+  /* Less room above the title; on a short laptop screen it follows the height. */
+  padding: clamp(60px, min(8.2cqw, 11.5vh), 116px) var(--dx-gutter) 0;
   text-align: center;
 }
 .dx-eyebrow {
@@ -67,8 +68,8 @@
   max-width: 1120px;
   font-family: var(--font-raghero), var(--font-inter), Inter, sans-serif;
   font-weight: 400;
-  font-size: clamp(26px, 3.7cqw, 54px);
-  line-height: 1.2;
+  font-size: clamp(28px, 4.3cqw, 68px);
+  line-height: 0.95;
   text-wrap: balance;
 }
 .dx-pill {
@@ -383,15 +384,19 @@
   border-top: 1px solid var(--dx-line);
 }
 .dx-js:not(.dx-edit) .dx-decision {
-  transition: opacity 0.6s ease;
+  transition: opacity 0.6s ease, filter 0.6s ease;
 }
 .dx-js:not(.dx-edit) .dx-decision[data-active="false"] {
   opacity: 0.22;
+}
+.dx-js:not(.dx-edit) .dx-decision[data-active="false"] {
+  filter: blur(5px); /* the next decision is blurred as well as faded until you reach it */
 }
 .dx-js:not(.dx-edit) .dx-decision:hover,
 .dx-js:not(.dx-edit) .dx-decision:focus-within,
 .dx-js:not(.dx-edit) .dx-decision:has(.dx-disc[data-open="true"]) {
   opacity: 1;
+  filter: none;
 }
 .dx-d-main {
   display: grid;
@@ -509,12 +514,27 @@
   text-wrap: pretty;
 }
 .dx-quote-wrap {
-  margin-top: 18px;
+  position: relative;
+  margin: clamp(22px, 2.4cqw, 32px) 0 0;
+  padding-left: clamp(52px, 5.6cqw, 84px);
+}
+.dx-qmark {
+  position: absolute;
+  left: 0;
+  top: -0.12em;
+  font-family: var(--font-raghero), var(--font-inter), Inter, sans-serif; /* Raghero, as for every title; it has its own curly quote */
+  font-weight: 400;
+  font-style: normal;
+  font-size: clamp(76px, 8.4cqw, 124px);
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.24);
+  user-select: none;
 }
 .dx-quote {
-  font-size: var(--dx-body);
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.7);
+  margin: 0;
+  font-size: clamp(18px, 1.75cqw, 23px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.94);
   text-wrap: pretty;
 }
 
@@ -715,6 +735,14 @@
   }
 }
 @container (max-width: 640px) {
+  .dx-quote-wrap {
+    padding-left: 0;
+    padding-top: 46px;
+  }
+  .dx-qmark {
+    top: -4px;
+    font-size: 72px;
+  }
   .dx-flow-row {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 0;
@@ -864,7 +892,7 @@
 }
 .dx-disco .dx-headline {
   position: relative;
-  font-size: clamp(30px, 4.6cqw, 72px);
+  font-size: clamp(28px, 4.3cqw, 68px);
   line-height: 0.95;
 }
 .dx-arrow-emoji {
@@ -882,6 +910,25 @@
   user-select: none;
   /* Chris's arrow, mirrored and turned as placed in Design - Red2 */
   transform: translate(-50%, 50%) matrix(0.378, -0.926, -0.926, -0.378, 0, 0);
+}
+
+/* The branded page keeps its plain quotation marks around the text. */
+.dx-disco .dx-qmark {
+  display: none;
+}
+.dx-disco .dx-quote-wrap {
+  margin-top: 18px;
+  padding: 0;
+}
+.dx-disco .dx-quote {
+  font-size: var(--dx-body);
+  line-height: 1.6;
+}
+.dx-disco .dx-quote::before {
+  content: "\201C";
+}
+.dx-disco .dx-quote::after {
+  content: "\201D";
 }
 
 /* Colour of type. Titles are coral; supporting text is white at 70%. */
@@ -990,6 +1037,7 @@
   display: inline-flex;
   align-items: center;
   flex: none;
+  min-width: 0;
   color: #fff;
   text-decoration: none;
 }
@@ -998,6 +1046,20 @@
   width: auto;
   height: 24px;
   color: var(--dx-coral, #ff2252);
+}
+.dx-nav-client {
+  display: block;
+  width: auto;
+  height: 28px;
+  max-width: 160px;
+  object-fit: contain;
+}
+.dx-nav-sep {
+  align-self: center;
+  width: 1px;
+  height: 22px;
+  margin: 0 14px;
+  background: var(--dx-line-strong);
 }
 .dx-nav-title {
   font-family: var(--font-raghero), var(--font-inter), Inter, sans-serif;
@@ -1203,6 +1265,16 @@
     display: grid;
   }
 }
+/* The red look carries the Studio Ruffle mark beside the client's, so it folds a little sooner */
+@container (max-width: 1240px) {
+  .dx-disco .dx-nav-links,
+  .dx-disco .dx-nav-actions {
+    display: none;
+  }
+  .dx-disco .dx-burger {
+    display: grid;
+  }
+}
 /* Sections land just under the bar */
 .dx-has-nav .dx-top,
 .dx-has-nav .dx-phase,
@@ -1210,7 +1282,7 @@
   scroll-margin-top: 56px;
 }
 .dx-has-nav .dx-glows {
-  top: -56px; /* the glow reaches the top of the page, behind the bar */
+  top: -52px; /* the glow reaches the top of the page, behind the bar */
 }
 .dx-has-nav .dx-side {
   top: 136px;
@@ -1234,6 +1306,481 @@
 }
 .dx-disco .dx-menu {
   background: var(--dx-maroon);
+}
+
+/* ------------------------------------------------------------------------
+   Brandless polish. The same page, dressed to feel premium without adding any
+   branding: a deep graphite gradient, soft light behind frosted glass panels,
+   hairlines that fade at their ends, pill-shaped controls, a two-tone headline
+   and a fine grain. Everything stays neutral (black, white and grey).
+   ------------------------------------------------------------------------ */
+.dx:not(.dx-disco) {
+  background-color: #050506;
+  background-image: radial-gradient(1400px 620px at 50% 0, rgba(255, 255, 255, 0.1), transparent 70%), linear-gradient(180deg, #0f1012 0, #070708 900px, #040405 2400px);
+  background-repeat: no-repeat;
+}
+/* A fine grain over the whole page, behind the content */
+.dx:not(.dx-disco)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.dx:not(.dx-disco) {
+  position: relative;
+  isolation: isolate;
+}
+.dx:not(.dx-disco) > * {
+  position: relative;
+  z-index: 1;
+}
+.dx:not(.dx-disco) > .dx-nav {
+  position: sticky;
+  z-index: 40;
+}
+.dx:not(.dx-disco) ::selection {
+  background: rgba(255, 255, 255, 0.22);
+}
+
+/* Soft light behind the map, so the glass has something to catch */
+.dx:not(.dx-disco) .dx-top::before {
+  content: "";
+  position: absolute;
+  inset: -6% 0 -4%;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(520px 380px at 16% 66%, rgba(255, 255, 255, 0.09), transparent 70%), radial-gradient(560px 400px at 86% 40%, rgba(180, 195, 220, 0.09), transparent 70%);
+}
+.dx:not(.dx-disco) .dx-top > .dx-hero,
+.dx:not(.dx-disco) .dx-top > .dx-flow {
+  position: relative;
+  z-index: 1;
+}
+
+/* Headline: white, then a quiet grey for the rest of the sentence */
+.dx:not(.dx-disco) .dx-hl-accent {
+  color: rgba(255, 255, 255, 0.5);
+}
+.dx:not(.dx-disco) .dx-eyebrow {
+  color: rgba(255, 255, 255, 0.55);
+}
+/* The note under it, as a small glass pill */
+.dx:not(.dx-disco) .dx-pill {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* Glass panels: the four boxes and Never do */
+.dx:not(.dx-disco) .dx-box,
+.dx:not(.dx-disco) .dx-never-box {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.008) 55%, rgba(255, 255, 255, 0.025));
+  border-color: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 28px 64px -30px rgba(0, 0, 0, 0.9);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  backdrop-filter: blur(22px) saturate(1.35);
+}
+.dx:not(.dx-disco) a.dx-box:hover,
+.dx:not(.dx-disco) a.dx-box:focus-visible {
+  border-color: rgba(255, 255, 255, 0.34);
+  background-color: rgba(255, 255, 255, 0.03);
+}
+.dx:not(.dx-disco) .dx-box-text {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* Hairlines that fade out at their ends */
+.dx .dx-phase {
+  border-top: 0;
+  background-image: linear-gradient(90deg, transparent, var(--dx-hair) 20%, var(--dx-hair) 80%, transparent);
+  background-size: 100% 1px;
+  background-repeat: no-repeat;
+  background-position: top;
+}
+
+/* Titles: a soft silver fade rather than flat white */
+.dx:not(.dx-disco) .dx-phase-title {
+  background: linear-gradient(180deg, #ffffff 25%, #8d9097 130%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+/* Colours the shared pieces below take from the look: neutral here, maroon and coral in the red look. */
+.dx {
+  --dx-hair: rgba(255, 255, 255, 0.2);
+  --dx-glass-a: rgba(24, 25, 28, 0.68);
+  --dx-glass-b: rgba(10, 10, 12, 0.6);
+  --dx-glass-a-s: rgba(24, 25, 28, 0.82);
+  --dx-glass-b-s: rgba(10, 10, 12, 0.76);
+  --dx-slider: linear-gradient(180deg, rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.1));
+  --dx-nav-num: rgba(255, 255, 255, 0.4);
+  --dx-progress: linear-gradient(90deg, rgba(255, 255, 255, 0.12), #fff);
+  --dx-menu-bg: linear-gradient(180deg, rgba(26, 27, 30, 0.9), rgba(10, 10, 12, 0.94));
+  --dx-label-c: rgba(255, 255, 255, 0.58);
+  --dx-num: rgba(255, 255, 255, 0.5);
+  --dx-spot-edge: rgba(255, 255, 255, 0.6);
+  --dx-spot-fill: rgba(255, 255, 255, 0.075);
+}
+.dx.dx-disco {
+  --dx-hair: rgba(255, 255, 255, 0.14);
+  --dx-glass-a: rgba(78, 6, 30, 0.66);
+  --dx-glass-b: rgba(52, 3, 20, 0.6);
+  --dx-glass-a-s: rgba(78, 6, 30, 0.84);
+  --dx-glass-b-s: rgba(52, 3, 20, 0.78);
+  --dx-slider: linear-gradient(180deg, rgba(255, 34, 82, 0.4), rgba(255, 34, 82, 0.2));
+  --dx-nav-num: var(--dx-coral);
+  --dx-progress: var(--dx-coral);
+  --dx-menu-bg: linear-gradient(180deg, rgba(78, 6, 30, 0.95), rgba(52, 3, 20, 0.97));
+  --dx-label-c: var(--dx-soft);
+  --dx-num: rgba(255, 34, 82, 0.65);
+  --dx-spot-edge: rgba(255, 34, 82, 0.9);
+  --dx-spot-fill: rgba(255, 34, 82, 0.1);
+}
+
+/* The menu bar: a floating glass capsule. The glass sits on a pseudo-element so the
+   phone menu and its scrim are not boxed in by the blur. */
+.dx-nav-slider {
+  display: none;
+}
+.dx > .dx-nav {
+  top: 12px;
+  width: min(calc(100% - 2 * var(--dx-gutter)), 1200px);
+  margin: 12px auto -12px;
+  border: 0;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  transition: width 0.5s var(--dx-ease);
+}
+.dx > .dx-nav[data-scrolled="true"] {
+  width: min(calc(100% - 2 * var(--dx-gutter)), 1160px);
+}
+.dx > .dx-nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--dx-glass-a), var(--dx-glass-b));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 44px -14px rgba(0, 0, 0, 0.75);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+  transition: background 0.4s ease;
+}
+.dx > .dx-nav[data-scrolled="true"]::before {
+  background: linear-gradient(180deg, var(--dx-glass-a-s), var(--dx-glass-b-s));
+}
+.dx .dx-nav-in {
+  max-width: none;
+  min-height: 52px;
+  padding: 6px 7px 6px 22px;
+}
+/* The chapter links sit in a quiet track; one highlight glides between them */
+.dx .dx-nav-links {
+  position: relative;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+.dx .dx-nav-link {
+  position: relative;
+  z-index: 1;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.dx .dx-nav-link:hover,
+.dx .dx-nav-link[aria-current="true"] {
+  background: none;
+  color: #fff;
+}
+.dx .dx-nav-num {
+  font-variant-numeric: tabular-nums;
+  color: var(--dx-nav-num);
+}
+.dx .dx-nav-slider {
+  display: block;
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 0;
+  width: var(--sw, 0px);
+  height: var(--sh, 0px);
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--dx-slider);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 18px -8px rgba(0, 0, 0, 0.8);
+  transform: translate(var(--sx, 0px), var(--sy, 0px));
+  transition: transform 0.5s var(--dx-ease), width 0.5s var(--dx-ease), height 0.3s ease, opacity 0.3s ease;
+}
+.dx .dx-nav-slider[data-on="true"] {
+  opacity: 1;
+}
+.dx .dx-mode {
+  padding: 4px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+.dx .dx-mode-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.dx .dx-pdf {
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.dx .dx-pdf:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+.dx .dx-pdf-wide {
+  padding: 13px 20px;
+}
+.dx .dx-burger {
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+/* Progress: a fine line inside the capsule's lower edge */
+.dx .dx-progress {
+  left: 30px;
+  right: 30px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.dx .dx-progress-bar {
+  background: var(--dx-progress);
+}
+/* Phone menu: a glass card hanging under the capsule */
+.dx .dx-menu {
+  top: calc(100% + 10px);
+  padding: 6px 22px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 28px;
+  background: var(--dx-menu-bg);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8);
+}
+.dx .dx-menu-scrim {
+  inset: 0;
+  z-index: -2;
+  background: rgba(0, 0, 0, 0.45);
+}
+/* The capsule needs more room than the plain bar, so it folds into the phone menu sooner */
+@container (max-width: 1060px) {
+  .dx .dx-nav-links,
+  .dx .dx-nav-actions {
+    display: none;
+  }
+  .dx .dx-burger {
+    display: grid;
+  }
+}
+.dx-has-nav .dx-phase,
+.dx-has-nav .dx-never {
+  scroll-margin-top: 76px;
+}
+
+/* Labels: small, capped and spaced, so the large type stays the only loud thing */
+.dx .dx-disc-btn {
+  color: var(--dx-label-c);
+  letter-spacing: 0.16em;
+  transition: color 0.3s ease;
+}
+.dx .dx-disc-btn:hover,
+.dx .dx-disc[data-open="true"] .dx-disc-btn {
+  color: #fff;
+}
+.dx:not(.dx-disco) .dx-disc-icon::before,
+.dx:not(.dx-disco) .dx-disc-icon::after {
+  background: currentColor;
+}
+.dx .dx-eyebrow {
+  font-weight: 400;
+  letter-spacing: 0.42em;
+}
+.dx .dx-box-title > span:first-child {
+  color: var(--dx-num);
+}
+
+/* A soft light follows the pointer across the glass: a glow on the edge and a wash inside */
+.dx .dx-never-box,
+.dx .dx-close-card {
+  position: relative;
+}
+@media (hover: hover) and (pointer: fine) {
+  .dx .dx-box::before,
+  .dx .dx-never-box::before,
+  .dx .dx-close-card::before {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), var(--dx-spot-edge), transparent 65%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    mask-composite: exclude;
+  }
+  .dx .dx-box::after,
+  .dx .dx-never-box::after,
+  .dx .dx-close-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 50%), var(--dx-spot-fill), transparent 70%);
+  }
+  .dx .dx-box:hover::before,
+  .dx .dx-box:hover::after,
+  .dx .dx-never-box:hover::before,
+  .dx .dx-never-box:hover::after,
+  .dx .dx-close-card:hover::before,
+  .dx .dx-close-card:hover::after {
+    opacity: 1;
+  }
+}
+
+/* The closing card */
+.dx-close {
+  max-width: calc(var(--dx-wide) + 2 * var(--dx-gutter));
+  margin: clamp(56px, 6cqw, 90px) auto 0;
+  padding: 0 var(--dx-gutter);
+}
+.dx-close-card {
+  padding: clamp(48px, 7cqw, 104px) clamp(24px, 5cqw, 72px);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 28px;
+  text-align: center;
+  background: radial-gradient(640px 280px at 50% 0, rgba(255, 255, 255, 0.07), transparent 70%), linear-gradient(155deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.008) 55%, rgba(255, 255, 255, 0.025));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 28px 64px -30px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+  backdrop-filter: blur(22px) saturate(1.35);
+}
+.dx-close-title {
+  max-width: 14em;
+  margin: clamp(18px, 2cqw, 28px) auto 0;
+  font-size: clamp(32px, 4.6cqw, 64px);
+  line-height: 1.02;
+  text-wrap: balance;
+  background: linear-gradient(180deg, #ffffff 25%, #8d9097 130%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.dx-close-text {
+  max-width: 46ch;
+  margin: clamp(16px, 1.8cqw, 24px) auto 0;
+  font-size: clamp(16px, 1.5cqw, 19px);
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.66);
+  text-wrap: pretty;
+}
+.dx-close-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: clamp(26px, 3cqw, 40px);
+}
+.dx-close-btn {
+  display: inline-block;
+  padding: 14px 28px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.25s ease, border-color 0.25s ease, translate 0.25s var(--dx-ease), scale 0.15s ease;
+}
+.dx-close-btn:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(255, 255, 255, 0.34);
+  translate: 0 -2px;
+}
+.dx-close-btn:active {
+  scale: 0.97;
+}
+.dx-close-btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+.dx-close-primary {
+  background: #fff;
+  border-color: #fff;
+  color: #000;
+}
+.dx-close-primary:hover {
+  background: #fff;
+  border-color: #fff;
+}
+
+/* ...in the red look */
+.dx.dx-disco .dx-close-card {
+  border-color: rgb(255 255 255 / 0.13);
+  background-color: rgb(83 5 28 / 0.34);
+  background-image: radial-gradient(640px 280px at 50% 0, rgba(255, 34, 82, 0.12), transparent 70%), linear-gradient(180deg, rgb(255 255 255 / 0.04), rgb(0 0 0 / 0.1));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
+}
+.dx.dx-disco .dx-close-title {
+  background: none;
+  -webkit-text-fill-color: currentColor;
+  color: var(--dx-coral);
+}
+.dx.dx-disco .dx-close-text,
+.dx.dx-disco .dx-close-card .dx-eyebrow {
+  color: var(--dx-soft);
+}
+.dx.dx-disco .dx-close-primary,
+.dx.dx-disco .dx-close-primary:hover {
+  background: var(--dx-coral);
+  border-color: var(--dx-coral);
+  color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1288,6 +1835,12 @@
   .dx-nav {
     display: none;
   }
+  .dx:not(.dx-disco)::before {
+    display: none;
+  }
+  .dx-close {
+    display: none;
+  }
   .dx-top {
     min-height: 1754px;
     break-after: page;
@@ -1319,6 +1872,7 @@
   }
   .dx-js:not(.dx-edit) .dx-decision[data-active="false"] {
     opacity: 1;
+    filter: none;
   }
   /* The map prints finished, wherever it had got to */
   .dx-flow:not(.dx-in) .dx-box,

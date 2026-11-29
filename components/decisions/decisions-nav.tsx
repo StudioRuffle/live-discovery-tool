@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/logo";
 
 // The menu bar across the top of the client's strategy page, as on the earlier
@@ -96,17 +96,64 @@ export function DecisionsNav({
   chapters,
   branded,
   title,
+  logoUrl,
   mode,
   onMode,
 }: {
   chapters: Chapter[];
   branded: boolean;
   title: string;
+  logoUrl?: string;
   mode: ReadMode;
   onMode: (m: ReadMode) => void;
 }) {
   const active = useActiveChapter(chapters);
   const [open, setOpen] = useState(false);
+  const navEl = useRef<HTMLElement>(null);
+  const links = useRef<HTMLUListElement>(null);
+  const slider = useRef<HTMLLIElement>(null);
+
+  // The bar tightens a little once you are past the opening.
+  useEffect(() => {
+    const el = navEl.current;
+    if (!el) return;
+    const update = () => {
+      el.dataset.scrolled = window.scrollY > 120 ? "true" : "false";
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+
+  // The highlight behind the chapter links glides to the one being read (set straight on the
+  // element, so it never re-renders the page). The first time it appears it is placed, not slid.
+  useLayoutEffect(() => {
+    const ul = links.current;
+    const pill = slider.current;
+    if (!ul || !pill) return;
+    const place = () => {
+      const a = ul.querySelector<HTMLElement>('a[aria-current="true"]');
+      if (!a || a.offsetWidth === 0) {
+        pill.dataset.on = "false";
+        return;
+      }
+      const wasOff = pill.dataset.on !== "true";
+      if (wasOff) pill.style.transition = "none";
+      pill.style.setProperty("--sx", `${a.offsetLeft}px`);
+      pill.style.setProperty("--sy", `${a.offsetTop}px`);
+      pill.style.setProperty("--sw", `${a.offsetWidth}px`);
+      pill.style.setProperty("--sh", `${a.offsetHeight}px`);
+      if (wasOff) {
+        void pill.offsetWidth; // let the placement land before transitions come back
+        pill.style.transition = "";
+      }
+      pill.dataset.on = "true";
+    };
+    place();
+    window.addEventListener("resize", place);
+    document.fonts?.ready.then(place);
+    return () => window.removeEventListener("resize", place);
+  }, [active, chapters]);
 
   useEffect(() => {
     if (!open) return;
@@ -118,13 +165,21 @@ export function DecisionsNav({
   }, [open]);
 
   return (
-    <nav className="dx-nav" aria-label="Strategy">
+    <nav ref={navEl} className="dx-nav" aria-label="Strategy" data-scrolled="false">
       <div className="dx-nav-in">
         <a href="#top" aria-label="Back to the top" className="dx-nav-mark" onClick={(e) => scrollToId(e, "top")}>
-          {branded ? <LogoMark className="dx-nav-logo" /> : <span className="dx-nav-title">{title}</span>}
+          {branded && <LogoMark className="dx-nav-logo" />}
+          {branded && logoUrl && <span className="dx-nav-sep" aria-hidden="true" />}
+          {logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={logoUrl} alt={`${title} logo`} className="dx-nav-client" />
+          ) : (
+            !branded && <span className="dx-nav-title">{title}</span>
+          )}
         </a>
 
-        <ul className="dx-nav-links">
+        <ul ref={links} className="dx-nav-links">
+          <li ref={slider} className="dx-nav-slider" aria-hidden="true" data-on="false" />
           {chapters.map((c) => (
             <li key={c.id}>
               <a href={`#${c.id}`} aria-current={active === c.id ? "true" : undefined} className="dx-nav-link" onClick={(e) => scrollToId(e, c.id)}>
