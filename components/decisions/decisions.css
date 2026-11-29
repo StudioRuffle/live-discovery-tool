@@ -1808,17 +1808,20 @@
   }
 }
 
-/* The PDF: the browser's print dialog ("Save as PDF"). Pages are portrait and wide enough for
-   the desktop layout, with a cover (the opening and the map), one page per phase and one for
-   Never do. Every Rule and Proof is open, and the colours print as they appear. */
+/* The PDF: the browser's print dialog ("Save as PDF"). The page is laid out at 1500px wide, so it
+   has the same room around it as the website on a large screen, and is A4 in proportion. The
+   cover (the opening and the map) fills the first page and is centred on it; after that the phases
+   flow one after the other, with every Rule and Proof open, and no decision is ever split across
+   two pages. Each later page keeps the same quiet space above and below (the phases repeat
+   their top and bottom padding on every page they run onto). */
 @media print {
   @page {
-    size: 1240px 1754px;
+    size: 1500px 2184px;
     margin: 0;
   }
   html,
   body {
-    background: #000;
+    background: #050506;
   }
   .dx {
     min-height: 0;
@@ -1832,36 +1835,130 @@
   html:has(.dx-disco) body {
     background: #3f0315;
   }
-  .dx-nav {
+  .dx-nav,
+  .dx-close,
+  .dx-box-go {
     display: none;
   }
   .dx:not(.dx-disco)::before {
     display: none;
   }
-  .dx-close {
+  /* Glass effects are flattened: the fills stay, the live blur goes */
+  .dx-box,
+  .dx-never-box,
+  .dx-pill,
+  .dx-close-card {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .dx-box::before,
+  .dx-box::after,
+  .dx-never-box::before,
+  .dx-never-box::after {
     display: none;
   }
+
+  /* The cover: the opening and the map, centred on a page of their own */
   .dx-top {
-    min-height: 1754px;
+    min-height: 2184px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     break-after: page;
   }
-  .dx-phase {
-    min-height: 1754px;
-    margin-top: 0;
-    padding-top: 90px;
-    border-top: 0;
-    break-before: page;
+  /* Titles print as solid type: the soft silver fade leaves a faint box edge in a PDF */
+  .dx:not(.dx-disco) .dx-phase-title {
+    background: none;
+    -webkit-text-fill-color: #f2f2f4;
+    color: #f2f2f4;
   }
-  /* Never do follows the last phase on the same page when it fits */
+  .dx-top > .dx-hero {
+    padding-top: 0;
+  }
+  .dx-top > .dx-flow {
+    margin-top: clamp(64px, 6cqw, 96px);
+  }
+
+  /* The phases flow; the first starts the second page. The padding is repeated on every page a
+     phase runs onto, so nothing ever sits against the top or bottom edge. */
+  .dx-phase {
+    position: relative;
+    min-height: 0;
+    margin-top: 16px;
+    padding-top: clamp(56px, 5cqw, 76px);
+    padding-bottom: clamp(44px, 4cqw, 60px);
+    border-top: 0;
+    background-image: none;
+    break-before: auto;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  .dx-phase::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background-image: linear-gradient(90deg, transparent, var(--dx-hair) 20%, var(--dx-hair) 80%, transparent);
+  }
+  .dx-top + .dx-phase {
+    margin-top: 0;
+  }
+  .dx-top + .dx-phase::before {
+    display: none;
+  }
+  /* The title column floats beside the decisions instead of sitting in a grid, because a page
+     break can't be kept clear of the middle of a decision inside a grid row. Same widths. */
+  .dx-phase-in {
+    --dx-g: clamp(40px, 8cqw, 130px);
+    --dx-sidew: calc((100% - var(--dx-g)) * 0.2647);
+    display: flow-root;
+    padding-bottom: 0;
+  }
+  .dx-phase-in > .dx-side {
+    float: left;
+    width: var(--dx-sidew);
+  }
+  .dx-phase-in > .dx-list {
+    margin-left: calc(var(--dx-sidew) + var(--dx-g));
+  }
+  .dx-never-box {
+    padding: clamp(36px, 3.6cqw, 52px) clamp(24px, 4cqw, 56px) clamp(14px, 1.4cqw, 20px);
+  }
+  .dx-never-item {
+    padding: clamp(12px, 1.2cqw, 18px) 0;
+    font-size: 18px;
+  }
+  .dx-never-item:first-child {
+    padding-top: 4px;
+  }
+  /* Quotes: a slimmer indent, so the text gets more width */
+  .dx:not(.dx-disco) .dx-quote-wrap {
+    padding-left: 60px;
+  }
+  .dx:not(.dx-disco) .dx-qmark {
+    font-size: 84px;
+  }
   .dx-never {
-    margin-top: 40px;
+    margin-top: 0;
+    padding-top: clamp(32px, 3.2cqw, 48px);
+    padding-bottom: clamp(44px, 4cqw, 60px);
     break-inside: avoid;
   }
   .dx-side {
     position: static;
+    break-inside: avoid;
+    break-after: avoid;
   }
   .dx-decision {
     break-inside: avoid;
+  }
+  .dx {
+    --dx-row: 46px;
+  }
+  .dx-decision {
+    padding: clamp(20px, 1.9cqw, 28px) 0 clamp(22px, 2.2cqw, 32px);
   }
   .dx-disc-body {
     grid-template-rows: 1fr;
@@ -1890,8 +1987,5 @@
   .dx-rise,
   .dx-emoji {
     animation: none;
-  }
-  .dx-box-go {
-    display: none;
   }
 }
