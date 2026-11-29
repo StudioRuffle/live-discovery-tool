@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, u
 import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
 import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
+import { LogoMark } from "@/components/logo";
 import "./decisions.css";
 
 // Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
@@ -118,6 +119,22 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
         <div className="dx-glows" aria-hidden="true">
           <div className="dx-glow-t" />
           <div className="dx-glow-b" />
+        </div>
+      )}
+      {!editing && (
+        // The masthead of the PDF's cover: who it is for, and what it is. Hidden on screen.
+        <div className="dx-cover-mast" aria-hidden="true">
+          <span className="dx-cover-brand">
+            {disco && <LogoMark className="dx-nav-logo" />}
+            {disco && logoUrl && <span className="dx-nav-sep" />}
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={logoUrl} alt="" className="dx-nav-client" />
+            ) : (
+              !disco && <span className="dx-nav-title">{data.brand}</span>
+            )}
+          </span>
+          <span className="dx-cover-tag">Brand Strategy</span>
         </div>
       )}
       <header className="dx-hero">

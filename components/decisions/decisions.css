@@ -1634,6 +1634,11 @@
   color: var(--dx-num);
 }
 
+/* The cover's masthead belongs to the PDF only */
+.dx-cover-mast {
+  display: none;
+}
+
 /* A soft light follows the pointer across the glass: a glow on the edge and a wash inside */
 .dx .dx-never-box,
 .dx .dx-close-card {
@@ -1858,25 +1863,126 @@
     display: none;
   }
 
-  /* The cover: the opening and the map, centred on a page of their own */
+  /* The cover: a masthead at the top, the headline large in the middle, the map across the foot.
+     The page is filled top to bottom, the headline taking up the slack. */
   .dx-top {
     min-height: 2184px;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    padding: 84px 0 104px;
     break-after: page;
+  }
+  .dx-cover-mast {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    width: 100%;
+    max-width: calc(var(--dx-wide) + 2 * var(--dx-gutter) + 120px);
+    margin: 0 auto;
+    padding: 0 var(--dx-gutter) 30px;
+    background-image: linear-gradient(90deg, transparent, var(--dx-hair) 14%, var(--dx-hair) 86%, transparent);
+    background-size: 100% 1px;
+    background-repeat: no-repeat;
+    background-position: bottom;
+  }
+  .dx-cover-brand {
+    display: inline-flex;
+    align-items: center;
+  }
+  .dx-cover-brand .dx-nav-logo {
+    height: 30px;
+  }
+  .dx-cover-brand .dx-nav-client {
+    height: 36px;
+    max-width: 220px;
+  }
+  .dx-cover-brand .dx-nav-title {
+    font-size: 28px;
+  }
+  .dx-cover-tag {
+    font-size: 14px;
+    letter-spacing: 0.4em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.6);
+  }
+  .dx-top > .dx-hero {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .dx-top > .dx-hero .dx-eyebrow {
+    display: none;
+  }
+  /* the red look's arrow sits clear of the last line */
+  .dx-top .dx-arrow-emoji {
+    left: -64px;
+  }
+  .dx .dx-top .dx-headline {
+    margin-top: 0;
+    max-width: 1180px;
+    font-size: clamp(56px, 6.5cqw, 102px);
+    line-height: 0.96;
+  }
+  .dx-top > .dx-hero .dx-pill {
+    align-self: center;
+    margin-top: clamp(48px, 4.6cqw, 72px);
+    font-size: 20px;
+    padding: 20px 44px;
+  }
+  .dx-top > .dx-flow {
+    max-width: calc(var(--dx-wide) + 2 * var(--dx-gutter) + 120px);
+    margin-top: 0;
+  }
+  .dx-top .dx-box {
+    min-height: 560px;
+    padding: 48px 42px;
+  }
+  /* The plus and arrow on the map's connectors, sized to match the larger boxes */
+  .dx-top .dx-plus {
+    width: 34px;
+    height: 34px;
+    border-width: 1.5px;
+  }
+  .dx-top .dx-plus::before {
+    width: 16px;
+    height: 1.5px;
+  }
+  .dx-top .dx-plus::after {
+    width: 1.5px;
+    height: 16px;
+  }
+  .dx-top .dx-arrow {
+    top: 20px;
+    width: 36px;
+    height: 36px;
+  }
+  .dx-top .dx-join-line,
+  .dx-top .dx-conn i {
+    background: var(--dx-line-strong);
+  }
+  .dx-top .dx-box4 {
+    min-height: 0;
+    padding: 54px 48px;
+  }
+  .dx-top .dx-box-title {
+    font-size: 46px;
+  }
+  .dx-top .dx-box-text {
+    font-size: 25px;
+    line-height: 1.55;
   }
   /* Titles print as solid type: the soft silver fade leaves a faint box edge in a PDF */
   .dx:not(.dx-disco) .dx-phase-title {
     background: none;
     -webkit-text-fill-color: #f2f2f4;
     color: #f2f2f4;
-  }
-  .dx-top > .dx-hero {
-    padding-top: 0;
-  }
-  .dx-top > .dx-flow {
-    margin-top: clamp(64px, 6cqw, 96px);
   }
 
   /* The phases flow; the first starts the second page. The padding is repeated on every page a
@@ -1987,5 +2093,25 @@
   .dx-rise,
   .dx-emoji {
     animation: none;
+  }
+  /* The connectors are caught mid-transition by the PDF, so they are set to their finished state
+     outright: full size, and the arrow centred on its line. */
+  .dx-flow .dx-box,
+  .dx-flow .dx-plus,
+  .dx-flow .dx-arrow,
+  .dx-flow .dx-join-line,
+  .dx-flow .dx-v,
+  .dx-flow .dx-hl,
+  .dx-flow .dx-hr {
+    transition: none !important;
+    animation: none !important;
+  }
+  .dx-flow .dx-plus,
+  .dx-flow .dx-arrow {
+    scale: 1 !important;
+    opacity: 1 !important;
+  }
+  .dx-flow .dx-arrow {
+    transform: translateX(-50%) !important;
   }
 }
