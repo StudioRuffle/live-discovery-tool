@@ -5,7 +5,7 @@ import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
 import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
 import { LogoMark } from "@/components/logo";
-import { CommentBar, CommentSlot, CommentsProvider, LooseComments, type CommentsApi } from "./comments";
+import { CommentBar, CommentSlot, CommentsProvider, LooseComments, useCommentsContext, type CommentsApi } from "./comments";
 import "./decisions.css";
 
 // Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
@@ -105,8 +105,13 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
   // Everything on the page that can hold a comment, so any left on something since removed can be listed.
   const targets = new Set([
     "headline",
+    "note",
     "never",
-    ...data.phases.flatMap((p) => [`phase:${p.id}`, ...p.decisions.filter((d) => d.content && (editing || (!d.content.excluded && d.content.call))).map((d) => d.id)]),
+    ...data.phases.flatMap((p) => [
+      `phase:${p.id}`,
+      `summary:${p.id}`,
+      ...p.decisions.filter((d) => d.content && (editing || (!d.content.excluded && d.content.call))).flatMap((d) => [d.id, `${d.id}:rule`, `${d.id}:proof`, `${d.id}:quote`]),
+    ]),
     ...data.never.map((n) => neverTarget(n.title)),
   ]);
   const commenting = Boolean(comments && (comments.mode || comments.active));
@@ -173,6 +178,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
         <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
           {FLOW_TEXT}
         </p>
+        <CommentSlot target="note" label="the note under the headline" />
         <CommentSlot target="headline" label="the headline" />
       </header>
 
@@ -329,8 +335,19 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
         </svg>
       </a>
     );
+  const comments = useCommentsContext();
+  // A box is a link, so its comment button sits beside it in a wrapper, not inside.
+  const withComment = (p: ViewPhase, node: React.ReactNode) =>
+    comments ? (
+      <div className="dx-c-wrap">
+        {node}
+        <CommentSlot target={`summary:${p.id}`} label={`the ${p.name} summary`} place="box" />
+      </div>
+    ) : (
+      node
+    );
   const box = (p: ViewPhase, i: number) =>
-    shell(
+    withComment(p, shell(
       p,
       "dx-box",
       at(boxAt[i]),
@@ -341,7 +358,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
         </h2>
         <Field value={p.summary} editable={editing} onChange={(v) => editor?.onSummary(p.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
       </>
-    );
+    ));
   const join = (i: number) => (
     <div className="dx-join" aria-hidden="true">
       <i className="dx-join-line" style={at(0.25 + i * 0.4)} />
@@ -371,7 +388,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
         </svg>
       </div>
       {d &&
-        shell(
+        withComment(d, shell(
           d,
           "dx-box dx-box4",
           at(2.05),
@@ -382,7 +399,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
             </h2>
             <Field value={d.summary} editable={editing} onChange={(v) => editor?.onSummary(d.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
           </>
-        )}
+        ))}
     </div>
   );
 }
@@ -424,10 +441,10 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
         <h3 className="dx-display dx-d-label">{d.title}</h3>
         <Field value={c.call} editable={editing} onChange={(v) => set({ call: v })} onBlur={commit} className="dx-call" placeholder="The call" />
       </div>
-      <Disclosure label="Rule" forceOpen={editing}>
+      <Disclosure label="Rule" forceOpen={editing} target={`${d.id}:rule`} about={`the ${d.title} rule`}>
         <Field value={c.rule} editable={editing} onChange={(v) => set({ rule: v })} onBlur={commit} className="dx-body" placeholder="The rule" />
       </Disclosure>
-      <Disclosure label="Proof" forceOpen={editing}>
+      <Disclosure label="Proof" forceOpen={editing} target={`${d.id}:proof`} about={`the ${d.title} proof`} holds={`${d.id}:quote`}>
         <Field value={c.proof} editable={editing} onChange={(v) => set({ proof: v })} onBlur={commit} className="dx-body" placeholder="The proof" />
         {(c.quote || editing) && (
           <figure className="dx-quote-wrap">
@@ -439,6 +456,7 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
             ) : (
               c.quote && <blockquote className="dx-quote">{c.quote.text}</blockquote>
             )}
+            {c.quote && <CommentSlot target={`${d.id}:quote`} label={`the ${d.title} quote`} />}
           </figure>
         )}
       </Disclosure>
@@ -476,7 +494,9 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
 }
 
 // A Rule or Proof row that opens smoothly under its decision.
-function Disclosure({ label, children, forceOpen }: { label: string; children: React.ReactNode; forceOpen?: boolean }) {
+function Disclosure({ label, children, forceOpen, target, about, holds }: { label: string; children: React.ReactNode; forceOpen?: boolean; target: string; about: string; holds?: string }) {
+  // A thread on something inside the row (its quote) holds the row open.
+  const held = useCommentsContext()?.active === holds && Boolean(holds);
   const mode = useContext(ReadContext);
   // "flipped" is whether this row differs from what the reading mode says; it resets whenever the mode changes.
   const [flipped, setFlipped] = useState(false);
@@ -486,7 +506,7 @@ function Disclosure({ label, children, forceOpen }: { label: string; children: R
     setFlipped(false);
   }
   const id = useId();
-  const isOpen = forceOpen || (mode === "read") !== flipped;
+  const isOpen = forceOpen || held || (mode === "read") !== flipped;
   return (
     <div className="dx-disc" data-open={isOpen}>
       <button type="button" className="dx-disc-btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setFlipped((f) => !f)} disabled={forceOpen}>
@@ -498,6 +518,7 @@ function Disclosure({ label, children, forceOpen }: { label: string; children: R
           <div className="dx-disc-text">{children}</div>
         </div>
       </div>
+      <CommentSlot target={target} label={about} place="disc" />
     </div>
   );
 }

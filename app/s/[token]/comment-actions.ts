@@ -23,7 +23,12 @@ async function sharedStrategy(token: string) {
 }
 
 const validTarget = (t: string) =>
-  t === "headline" || t === "never" || (t.startsWith("never:") && t.length <= 200) || /^phase:[a-z_]{1,40}$/.test(t) || DECISIONS.some((d) => d.id === t);
+  t === "headline" ||
+  t === "note" ||
+  t === "never" ||
+  (t.startsWith("never:") && t.length <= 200) ||
+  /^(phase|summary):[a-z_]{1,40}$/.test(t) ||
+  DECISIONS.some((d) => d.id === t || [`${d.id}:rule`, `${d.id}:proof`, `${d.id}:quote`].includes(t));
 
 export async function listSharedComments(token: string): Promise<StrategyComment[] | null> {
   const shared = await sharedStrategy(token);

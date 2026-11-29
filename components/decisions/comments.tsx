@@ -78,8 +78,9 @@ function when(iso: string) {
 }
 
 // The marker (or "+ Comment" button) for one item, and its thread when open.
-// "corner" sits on the item's top right; "inline" sits where it is placed.
-export function CommentSlot({ target, label, place = "inline" }: { target: string; label: string; place?: "corner" | "inline" }) {
+// "corner" sits on the item's top right, "box" on a map box, "disc" at the end
+// of a Rule or Proof row; "inline" sits where it is placed.
+export function CommentSlot({ target, label, place = "inline" }: { target: string; label: string; place?: "corner" | "box" | "disc" | "inline" }) {
   const api = useCommentsContext();
   const button = useRef<HTMLButtonElement>(null);
   if (!api) return null;
