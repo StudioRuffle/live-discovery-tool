@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/logo";
+import { useCommentsContext } from "./comments";
 
 // The menu bar across the top of the client's strategy page, as on the earlier
 // strategy site: the mark (or the brand's name), a link to each phase with the
@@ -108,6 +109,9 @@ export function DecisionsNav({
   onMode: (m: ReadMode) => void;
 }) {
   const active = useActiveChapter(chapters);
+  const comments = useCommentsContext();
+  const count = comments?.comments.filter((c) => !c.resolvedAt && !c.fromTeam).length ?? 0;
+  const commentLabel = count ? `Comments · ${count}` : "Comment";
   const [open, setOpen] = useState(false);
   const navEl = useRef<HTMLElement>(null);
   const links = useRef<HTMLUListElement>(null);
@@ -191,6 +195,11 @@ export function DecisionsNav({
 
         <div className="dx-nav-actions">
           <ModeSwitch mode={mode} onMode={onMode} />
+          {comments && (
+            <button type="button" className="dx-pdf" aria-pressed={comments.mode} onClick={() => comments.setMode(!comments.mode)}>
+              {commentLabel}
+            </button>
+          )}
           <button type="button" className="dx-pdf" onClick={() => window.print()}>
             Download PDF
           </button>
@@ -227,6 +236,19 @@ export function DecisionsNav({
               <span>Reading</span>
               <ModeSwitch mode={mode} onMode={onMode} />
             </div>
+            {comments && (
+              <button
+                type="button"
+                className="dx-pdf dx-pdf-wide"
+                aria-pressed={comments.mode}
+                onClick={() => {
+                  setOpen(false);
+                  comments.setMode(!comments.mode);
+                }}
+              >
+                {commentLabel}
+              </button>
+            )}
             <button
               type="button"
               className="dx-pdf dx-pdf-wide"

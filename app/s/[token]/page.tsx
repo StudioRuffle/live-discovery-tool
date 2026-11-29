@@ -13,7 +13,9 @@ import { themeCss } from "@/lib/brand/theme";
 import { loadTheme } from "@/lib/brand/theme-server";
 import { findLogo } from "@/lib/brand/logo";
 import { PHASES } from "@/lib/phases";
-import { DecisionsView, type ViewData } from "@/components/decisions/decisions-view";
+import type { ViewData } from "@/components/decisions/decisions-view";
+import { loadComments } from "@/lib/brand/comments";
+import { SharedDecisions } from "./shared-decisions";
 import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
 
 // The client-facing strategy: a private link, no login. Reads only what a
@@ -43,7 +45,7 @@ async function load(token: string) {
   for (const r of rows ?? []) if (r.content) content.set(r.section_id as string, r.content as SectionContent);
   const theme = await loadTheme(supabase, strategy.project_id as string);
   const hasLogo = Boolean(await findLogo(supabase, strategy.project_id as string));
-  return { updating: false as const, name, finalisedAt: evidence.finalisedAt, content, theme, format: evidence.format, look: evidence.look, hasLogo };
+  return { updating: false as const, name, finalisedAt: evidence.finalisedAt, content, theme, format: evidence.format, look: evidence.look, hasLogo, comments: evidence.format === "decisions" ? await loadComments(supabase, strategy.id as string) : null };
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
@@ -105,7 +107,7 @@ export default async function SharedStrategy({ params, searchParams }: { params:
       })),
       never: overview?.never ?? [],
     };
-    return <DecisionsView data={view} look={look} nav logoUrl={data.hasLogo ? `/s/${token}/logo` : undefined} />;
+    return <SharedDecisions token={token} initialComments={data.comments} data={view} look={look} logoUrl={data.hasLogo ? `/s/${token}/logo` : undefined} />;
   }
 
   const { css: themeStyles, links: fontLinks } = themeCss(data.theme, (slot) => `/s/${token}/font/${slot}`);

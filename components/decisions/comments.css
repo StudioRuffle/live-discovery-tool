@@ -1,0 +1,80 @@
+/* Commenting on the strategy page. Screen only: none of it prints. */
+.dx-c { text-align: left; font-family: var(--font-inter), Inter, sans-serif; letter-spacing: 0; }
+.dx-c-inline { position: relative; margin-top: 18px; }
+.dx-top .dx-hero .dx-c { max-width: 620px; margin-inline: auto; text-align: center; }
+.dx-top .dx-hero .dx-c-card { text-align: left; }
+.dx .dx-decision { position: relative; }
+.dx-c-corner > .dx-c-mark,
+.dx-c-corner > .dx-c-add { position: absolute; right: 0; top: -15px; z-index: 3; }
+
+.dx .dx-c-mark,
+.dx .dx-c-add {
+  height: 30px; min-width: 30px; padding: 0 11px; border: 0; border-radius: 99px; cursor: pointer;
+  font: 600 13px/30px var(--font-inter), Inter, sans-serif; letter-spacing: 0;
+}
+.dx .dx-c-mark { background: #fff; color: #0a0a0c; }
+.dx .dx-c-mark[data-done="true"] { background: #3a3b40; color: rgba(255, 255, 255, 0.8); }
+.dx .dx-c-add { background: #0a0a0c; color: rgba(255, 255, 255, 0.8); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34); font-weight: 500; font-size: 12px; }
+.dx.dx-disco .dx-c-add { background: #3f0315; }
+.dx.dx-disco .dx-c-mark:not([data-done="true"]) { background: var(--dx-coral); color: #fff; }
+
+.dx-c-card {
+  margin-top: 14px; padding: 18px; border-radius: 14px; background: #17181b;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 24px 60px rgba(0, 0, 0, 0.45);
+  font-size: 15px; line-height: 1.55; color: rgba(255, 255, 255, 0.92);
+}
+.dx.dx-disco .dx-c-card { background: #52081f; }
+.dx-c-item { margin-bottom: 14px; }
+.dx-c-item[data-done="true"] .dx-c-body { color: rgba(255, 255, 255, 0.55); }
+.dx .dx-c-who { margin: 0 0 4px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.68); }
+.dx .dx-c-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
+.dx-c-in {
+  display: block; width: 100%; box-sizing: border-box; padding: 11px 14px; border: 0; border-radius: 10px;
+  background: transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); color: #fff;
+  font: 400 16px/1.5 var(--font-inter), Inter, sans-serif; resize: vertical;
+}
+.dx-c-in::placeholder { color: rgba(255, 255, 255, 0.45); }
+.dx-c-in:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.dx-c-name { margin-top: 10px; }
+.dx-c-row { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 12px; }
+.dx .dx-c-link,
+.dx .dx-c-del { background: none; border: 0; padding: 0; cursor: pointer; color: rgba(255, 255, 255, 0.68); font: inherit; font-size: 13px; text-decoration: underline; }
+.dx .dx-c-link { margin-right: auto; }
+.dx .dx-c-del { margin-left: 10px; font-size: 11px; text-transform: none; letter-spacing: 0; }
+.dx .dx-c-btn { padding: 8px 18px; border: 0; border-radius: 99px; background: #fff; color: #0a0a0c; font: 600 13px var(--font-inter), Inter, sans-serif; cursor: pointer; }
+.dx .dx-c-btn:disabled { opacity: 0.45; cursor: default; }
+.dx .dx-c-ghost { background: none; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+.dx-c-err { margin: 8px 0 0; font-size: 13px; color: #ffb4b4; }
+
+.dx.dx > .dx-c-bar {
+  position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 60;
+  display: flex; align-items: center; gap: 16px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 10px 8px 20px;
+  border-radius: 99px; background: #fff; color: #0a0a0c; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.5);
+  font: 500 14px/1.35 var(--font-inter), Inter, sans-serif;
+}
+.dx .dx-c-bar button { flex: none; padding: 8px 18px; border: 0; border-radius: 99px; background: #0a0a0c; color: #fff; font: 600 13px var(--font-inter), Inter, sans-serif; cursor: pointer; }
+.dx-c-loose { max-width: 620px; margin: 32px auto; padding: 0 24px 60px; }
+
+/* Nothing is faded away while commenting. */
+.dx.dx-commenting .dx-decision { opacity: 1 !important; filter: none !important; }
+/* The extra menu button needs room: fold into the phone menu a little sooner. */
+@container (max-width: 1220px) {
+  .dx.dx-can-comment .dx-nav-links,
+  .dx.dx-can-comment .dx-nav-actions { display: none; }
+  .dx.dx-can-comment .dx-burger { display: grid; }
+}
+.dx .dx-pdf[aria-pressed="true"] { background: #fff; color: #0a0a0c; }
+/* Tighter links, so they never run under the buttons */
+.dx.dx-can-comment .dx-nav-link { padding-inline: 8px; letter-spacing: 0.04em; white-space: nowrap; }
+.dx.dx-can-comment .dx-pdf { white-space: nowrap; padding-inline: 14px; }
+
+@media print {
+  .dx-c, .dx-c-bar, .dx-c-loose { display: none !important; }
+}
+
+/* The red look has two marks in the bar, so it folds a little later still */
+@container (max-width: 1275px) {
+  .dx.dx-disco.dx-can-comment .dx-nav-links,
+  .dx.dx-disco.dx-can-comment .dx-nav-actions { display: none; }
+  .dx.dx-disco.dx-can-comment .dx-burger { display: grid; }
+}

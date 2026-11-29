@@ -1,10 +1,11 @@
 "use client";
 
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
 import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
 import { LogoMark } from "@/components/logo";
+import { CommentBar, CommentSlot, CommentsProvider, LooseComments, type CommentsApi } from "./comments";
 import "./decisions.css";
 
 // Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
@@ -53,13 +54,15 @@ export interface EditorApi {
   onCommit(id: string): void; // "overview" or a decision id, called when a field loses focus
 }
 
+const noSubscribe = () => () => {};
+
 const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built on your thoughts and insights.";
 
 // "plain" is the black Figma look. "discovery" is the same page, same sizes and spacing, in the
 // client-facing discovery tool's colours: maroon ground with the grain glow, frosted maroon panels, coral titles.
 export type Look = "plain" | "discovery";
 
-export function DecisionsView({ data, editor, look = "plain", nav = false, logoUrl }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean; logoUrl?: string }) {
+export function DecisionsView({ data, editor, look = "plain", nav = false, logoUrl, comments = null }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean; logoUrl?: string; comments?: CommentsApi | null }) {
   const root = useRef<HTMLDivElement>(null);
   const editing = Boolean(editor);
   const disco = look === "discovery" && !editing;
@@ -70,7 +73,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
   useEffect(() => {
     const el = root.current;
     if (!el) return;
-    el.classList.add("dx-js");
+    el.classList.add("dx-js"); // set straight away so nothing flashes; the render below keeps it
     if (editing || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const io = new IntersectionObserver(
       (entries) => {
@@ -99,9 +102,22 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
     return () => el.removeEventListener("pointermove", onMove);
   }, [editing]);
 
+  // Everything on the page that can hold a comment, so any left on something since removed can be listed.
+  const targets = new Set([
+    "headline",
+    "never",
+    ...data.phases.flatMap((p) => [`phase:${p.id}`, ...p.decisions.filter((d) => d.content && (editing || (!d.content.excluded && d.content.call))).map((d) => d.id)]),
+    ...data.never.map((n) => neverTarget(n.title)),
+  ]);
+  const commenting = Boolean(comments && (comments.mode || comments.active));
+
+  // React owns the class list, so "dx-js" (added above) has to be part of it once comments can change it.
+  const scripted = useSyncExternalStore(noSubscribe, () => true, () => false);
+
   return (
     <ReadContext.Provider value={mode}>
-    <div ref={root} className={`dx${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}${nav && !editing ? " dx-has-nav" : ""}`}>
+    <CommentsProvider value={comments}>
+    <div ref={root} className={`dx${scripted ? " dx-js" : ""}${editing ? " dx-edit" : ""}${disco ? " dx-disco" : ""}${nav && !editing ? " dx-has-nav" : ""}${comments && nav ? " dx-can-comment" : ""}${commenting ? " dx-commenting" : ""}`}>
       {nav && !editing && (
         <DecisionsNav
           chapters={data.phases
@@ -157,6 +173,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
         <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
           {FLOW_TEXT}
         </p>
+        <CommentSlot target="headline" label="the headline" />
       </header>
 
       <Flow data={data} editing={editing} editor={editor} linked={new Set(data.phases.filter((p) => p.decisions.some((d) => d.content && !d.content.excluded && d.content.call)).map((p) => p.id))} />
@@ -174,6 +191,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
                   <span>{phase.name}</span>
                 </h2>
                 <p className="dx-phase-blurb">{phase.blurb}</p>
+                <CommentSlot target={`phase:${phase.id}`} label={phase.name} />
               </div>
               <div className="dx-list">
                 {shown.map((d) => (
@@ -193,6 +211,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
                 Never Do
               </h2>
               <p className="dx-phase-blurb">Said directly or ruled out by votes.</p>
+              <CommentSlot target="never" label="Never Do" />
             </div>
             <ul className="dx-never-list">
               {data.never.map((n, i) => (
@@ -215,6 +234,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
                         <strong>{n.title}</strong> <span className="dx-never-reason">{n.reason}</span>
                       </p>
                     )}
+                    {n.title && <CommentSlot target={neverTarget(n.title)} label={n.title} />}
                   </div>
                 </li>
               ))}
@@ -250,10 +270,15 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           </div>
         </section>
       )}
+      <LooseComments known={targets} />
+      <CommentBar />
     </div>
+    </CommentsProvider>
     </ReadContext.Provider>
   );
 }
+
+const neverTarget = (title: string) => `never:${title.slice(0, 180)}`;
 
 // --- the map of the four phases ------------------------------------------
 
@@ -445,6 +470,7 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
           {d.status === "error" && d.error && <span className="dx-err">{d.error}</span>}
         </div>
       )}
+      <CommentSlot target={d.id} label={d.title} place="corner" />
     </article>
   );
 }

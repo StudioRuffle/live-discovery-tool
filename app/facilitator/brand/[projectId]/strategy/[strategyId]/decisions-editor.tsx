@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { DecisionsView, type EditorApi, type ViewData } from "@/components/decisions/decisions-view";
 import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, type DecisionContent, type NeverItem, type OverviewContent } from "@/lib/brand/decisions";
+import { useComments } from "@/components/decisions/comments";
+import type { StrategyComment } from "@/lib/brand/comments";
+import { deleteComment, listStrategyComments, replyToComment, resolveComments } from "../../../comment-actions";
 import { SITE_URL } from "@/lib/site-config";
 import type { PhaseId } from "@/lib/types";
 import { createShareLink, describeDraftImages, revokeShareLink } from "../../../strategy-actions";
@@ -43,6 +46,7 @@ export function DecisionsEditor({
   finalisedAt: initialFinalisedAt,
   shareToken: initialShareToken,
   look: initialLook,
+  comments: initialComments,
 }: {
   strategyId: string;
   brand: string;
@@ -52,7 +56,18 @@ export function DecisionsEditor({
   finalisedAt: string | null;
   shareToken: string | null;
   look: "branded" | "brandless";
+  comments: StrategyComment[] | null;
 }) {
+  const comments = useComments(
+    initialComments,
+    {
+      list: () => listStrategyComments(strategyId),
+      add: (target, body) => replyToComment({ strategyId, target, body }),
+      resolve: (ids, resolved) => resolveComments({ strategyId, ids, resolved }),
+      remove: (id) => deleteComment({ strategyId, id }),
+    },
+    true
+  );
   const [decisions, setDecisions] = useState<Record<string, DecisionRow>>(() => Object.fromEntries(rows.map((r) => [r.id, r])));
   const [overview, setOverview] = useState<OverviewRow>(initialOverview);
   const [busy, setBusy] = useState<Set<string>>(new Set());
@@ -382,8 +397,10 @@ export function DecisionsEditor({
         </p>
       )}
 
+      {initialComments === null && <p className="text-sm text-white/45 print:hidden">Client comments are off until migration 0017 has been run in Supabase.</p>}
+
       <div className="overflow-hidden rounded-2xl border border-white/10">
-        <DecisionsView data={view} editor={locked ? undefined : editor} look={look === "branded" ? "discovery" : "plain"} />
+        <DecisionsView data={view} comments={comments} editor={locked ? undefined : editor} look={look === "branded" ? "discovery" : "plain"} />
       </div>
     </div>
   );
