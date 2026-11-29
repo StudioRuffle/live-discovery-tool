@@ -74,6 +74,27 @@
   .dx .dx-disc .dx-disc-text { padding-right: 0 !important; }
 }
 
+/* The list of every comment, down the right-hand side. */
+.dx .dx-c-bar .dx-c-all { background: none; color: #0a0a0c; box-shadow: inset 0 0 0 1px var(--dx-c-red); }
+.dx.dx > .dx-c-panel {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 70; width: min(400px, 100%); box-sizing: border-box;
+  display: flex; flex-direction: column; background: #17181b; border-left: 1px solid var(--dx-c-red);
+  box-shadow: -30px 0 60px rgba(0, 0, 0, 0.5); text-align: left; font-family: var(--font-inter), Inter, sans-serif; letter-spacing: 0; color: #fff;
+}
+.dx.dx.dx-disco > .dx-c-panel { background: #52081f; }
+.dx-c-panel-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.14); font-weight: 600; font-size: 15px; }
+.dx .dx-c-panel-top p { margin: 0; }
+.dx .dx-c-panel-top .dx-c-link { margin: 0; }
+.dx .dx-c-panel ul { flex: 1; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 0; list-style: none; }
+.dx-c-panel li { border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+.dx .dx-c-entry { display: block; width: 100%; padding: 16px 22px 4px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.dx .dx-c-entry:hover { background: rgba(255, 255, 255, 0.05); }
+.dx .dx-c-entry:focus-visible { outline: 2px solid var(--dx-c-red); outline-offset: -2px; }
+.dx-c-where { display: block; margin-bottom: 10px; font-weight: 600; font-size: 14px; color: var(--dx-c-red); }
+.dx-c-entry .dx-c-item { display: block; }
+.dx-c-entry .dx-c-who,
+.dx-c-entry .dx-c-body { display: block; }
+
 /* Nothing is faded away while commenting. */
 .dx.dx-commenting .dx-decision { opacity: 1 !important; filter: none !important; }
 /* The extra menu button needs room: fold into the phone menu a little sooner. */
@@ -88,7 +109,7 @@
 .dx.dx-can-comment .dx-pdf { white-space: nowrap; padding-inline: 14px; }
 
 @media print {
-  .dx-c, .dx-c-bar, .dx-c-loose { display: none !important; }
+  .dx-c, .dx-c-bar, .dx-c-loose, .dx-c-panel { display: none !important; }
 }
 
 /* The red look has two marks in the bar, so it folds a little later still */
@@ -102,3 +123,7 @@
 @container (max-width: 640px) {
   .dx .dx-disc .dx-disc-text { padding-right: 0 !important; }
 }
+
+/* The call's thread sits between the call and its Rule row, which keeps its usual gap. */
+.dx-d-main + .dx-c-corner + .dx-disc { margin-top: clamp(22px, 2.2cqw, 30px); }
+.dx-c-corner > .dx-c-card { margin-top: 22px; }

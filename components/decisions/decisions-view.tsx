@@ -5,7 +5,7 @@ import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
 import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
 import { LogoMark } from "@/components/logo";
-import { CommentBar, CommentSlot, CommentsProvider, LooseComments, useCommentsContext, type CommentsApi } from "./comments";
+import { CommentBar, CommentSlot, CommentsProvider, LooseComments, useCommentsContext, type CommentItem, type CommentsApi } from "./comments";
 import "./decisions.css";
 
 // Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
@@ -102,18 +102,25 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
     return () => el.removeEventListener("pointermove", onMove);
   }, [editing]);
 
-  // Everything on the page that can hold a comment, so any left on something since removed can be listed.
-  const targets = new Set([
-    "headline",
-    "note",
-    "never",
+  // Everything on the page that can hold a comment, in page order, with the name it goes by in the list of all comments.
+  const items: CommentItem[] = [
+    { target: "headline", section: "Opening", label: "Headline" },
+    { target: "note", section: "Opening", label: "Note under the headline" },
+    ...data.phases.map((p) => ({ target: `summary:${p.id}`, section: "Opening", label: `${p.name} summary` })),
     ...data.phases.flatMap((p) => [
-      `phase:${p.id}`,
-      `summary:${p.id}`,
-      ...p.decisions.filter((d) => d.content && (editing || (!d.content.excluded && d.content.call))).flatMap((d) => [d.id, `${d.id}:rule`, `${d.id}:proof`, `${d.id}:quote`]),
+      { target: `phase:${p.id}`, section: p.name, label: "Section" },
+      ...p.decisions
+        .filter((d) => d.content && (editing || (!d.content.excluded && d.content.call)))
+        .flatMap((d) => [
+          { target: d.id, section: p.name, label: d.title },
+          { target: `${d.id}:rule`, section: p.name, label: `${d.title} · Rule` },
+          { target: `${d.id}:proof`, section: p.name, label: `${d.title} · Proof` },
+          { target: `${d.id}:quote`, section: p.name, label: `${d.title} · Quote` },
+        ]),
     ]),
-    ...data.never.map((n) => neverTarget(n.title)),
-  ]);
+    { target: "never", section: "Never Do", label: "Section" },
+    ...data.never.map((n) => ({ target: neverTarget(n.title), section: "Never Do", label: n.title })),
+  ];
   const commenting = Boolean(comments && (comments.mode || comments.active));
 
   // React owns the class list, so "dx-js" (added above) has to be part of it once comments can change it.
@@ -175,11 +182,11 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
             <img src="/brand/emoji/arrow_3.png" alt="" aria-hidden="true" draggable={false} className="dx-arrow-emoji" />
           )}
         </h1>
+        <CommentSlot target="headline" label="the headline" />
         <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
           {FLOW_TEXT}
         </p>
         <CommentSlot target="note" label="the note under the headline" />
-        <CommentSlot target="headline" label="the headline" />
       </header>
 
       <Flow data={data} editing={editing} editor={editor} linked={new Set(data.phases.filter((p) => p.decisions.some((d) => d.content && !d.content.excluded && d.content.call)).map((p) => p.id))} />
@@ -276,8 +283,8 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           </div>
         </section>
       )}
-      <LooseComments known={targets} />
-      <CommentBar />
+      <LooseComments known={new Set(items.map((i) => i.target))} />
+      <CommentBar items={items} />
     </div>
     </CommentsProvider>
     </ReadContext.Provider>
@@ -441,6 +448,7 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
         <h3 className="dx-display dx-d-label">{d.title}</h3>
         <Field value={c.call} editable={editing} onChange={(v) => set({ call: v })} onBlur={commit} className="dx-call" placeholder="The call" />
       </div>
+      <CommentSlot target={d.id} label={d.title} place="corner" />
       <Disclosure label="Rule" forceOpen={editing} target={`${d.id}:rule`} about={`the ${d.title} rule`}>
         <Field value={c.rule} editable={editing} onChange={(v) => set({ rule: v })} onBlur={commit} className="dx-body" placeholder="The rule" />
       </Disclosure>
@@ -488,7 +496,6 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
           {d.status === "error" && d.error && <span className="dx-err">{d.error}</span>}
         </div>
       )}
-      <CommentSlot target={d.id} label={d.title} place="corner" />
     </article>
   );
 }

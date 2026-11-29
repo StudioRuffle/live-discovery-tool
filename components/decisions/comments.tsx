@@ -224,9 +224,68 @@ function Thread({ api, target, label, comments, onClose }: { api: CommentsApi; t
   );
 }
 
+export interface CommentItem {
+  target: string;
+  section: string;
+  label: string;
+}
+
+// Every comment in one place, in page order. Picking one goes to its item.
+function AllComments({ api, items, onClose }: { api: CommentsApi; items: CommentItem[]; onClose(): void }) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => close.current?.focus(), []);
+
+  const known = new Set(items.map((i) => i.target));
+  const gone = [...new Set(api.comments.map((c) => c.target).filter((t) => !known.has(t)))].map((t) => ({ target: t, section: "No longer on the page", label: t.replace(/^never:/, "") }));
+  const rows = [...items, ...gone].map((item) => ({ ...item, comments: api.comments.filter((c) => c.target === item.target) })).filter((r) => r.comments.length);
+
+  const go = (target: string) => {
+    onClose();
+    api.setActive(target);
+    // After the thread (and any row holding it) has opened.
+    setTimeout(() => {
+      const el = [...document.querySelectorAll<HTMLElement>("[data-comment-target]")].find((e) => e.dataset.commentTarget === target);
+      const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      (el?.querySelector(".dx-c-card") ?? el)?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
+    }, 350);
+  };
+
+  return (
+    <aside className="dx-c-panel" role="dialog" aria-label="All comments" onKeyDown={(e) => e.key === "Escape" && onClose()}>
+      <div className="dx-c-panel-top">
+        <p>All comments · {api.comments.length}</p>
+        <button ref={close} type="button" className="dx-c-link" onClick={onClose}>
+          Close
+        </button>
+      </div>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.target}>
+            <button type="button" className="dx-c-entry" onClick={() => go(r.target)}>
+              <span className="dx-c-where">
+                {r.section === r.label || r.label === "Section" ? r.section : `${r.section} · ${r.label}`}
+              </span>
+              {r.comments.map((c) => (
+                <span key={c.id} className="dx-c-item" data-done={Boolean(c.resolvedAt)}>
+                  <span className="dx-c-who">
+                    {c.author} · {when(c.createdAt)}
+                    {c.resolvedAt && " · Resolved"}
+                  </span>
+                  <span className="dx-c-body">{c.body}</span>
+                </span>
+              ))}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
+
 // The bar along the foot: how to comment (client) or what is still open (team).
-export function CommentBar() {
+export function CommentBar({ items }: { items: CommentItem[] }) {
   const api = useCommentsContext();
+  const [listing, setListing] = useState(false);
   const last = useRef<string | null>(null);
   if (!api) return null;
   const { team, mode, openCount, comments } = api;
@@ -246,13 +305,22 @@ export function CommentBar() {
     el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
   };
 
+  const all = comments.length > 0 && (
+    <button type="button" className="dx-c-all" aria-expanded={listing} onClick={() => setListing(true)}>
+      All comments
+    </button>
+  );
+
   return (
+    <>
+    {listing && <AllComments api={api} items={items} onClose={() => setListing(false)} />}
     <div className="dx-c-bar" role="status">
       {team ? (
         <>
           <span>
             {openCount} open {openCount === 1 ? "comment" : "comments"}
           </span>
+          {all}
           {openCount > 0 && (
             <button type="button" onClick={next}>
               Next comment
@@ -262,12 +330,14 @@ export function CommentBar() {
       ) : (
         <>
           <span>Select “+ Comment” on any item</span>
+          {all}
           <button type="button" onClick={() => api.setMode(false)}>
             Done
           </button>
         </>
       )}
     </div>
+    </>
   );
 }
 
