@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { LogoMark } from "@/components/logo";
 import { useCommentsContext } from "./comments";
+import type { Pdf } from "./use-pdf";
 
 // The menu bar across the top of the client's strategy page, as on the earlier
 // strategy site: the mark (or the brand's name), a link to each phase with the
@@ -98,6 +99,7 @@ export function DecisionsNav({
   branded,
   title,
   logoUrl,
+  pdf,
   mode,
   onMode,
 }: {
@@ -105,6 +107,7 @@ export function DecisionsNav({
   branded: boolean;
   title: string;
   logoUrl?: string;
+  pdf: Pdf;
   mode: ReadMode;
   onMode: (m: ReadMode) => void;
 }) {
@@ -200,8 +203,8 @@ export function DecisionsNav({
               {commentLabel}
             </button>
           )}
-          <button type="button" className="dx-pdf" onClick={() => window.print()}>
-            Download PDF
+          <button type="button" className="dx-pdf" onClick={pdf.download} disabled={pdf.busy}>
+            {pdf.label}
           </button>
         </div>
 
@@ -252,13 +255,11 @@ export function DecisionsNav({
             <button
               type="button"
               className="dx-pdf dx-pdf-wide"
-              onClick={() => {
-                setOpen(false);
-                // Let the menu close before the print dialog opens.
-                setTimeout(() => window.print(), 120);
-              }}
+              disabled={pdf.busy}
+              // The menu stays open, so "Preparing" can be seen.
+              onClick={pdf.download}
             >
-              Download PDF
+              {pdf.label}
             </button>
           </div>
         </>

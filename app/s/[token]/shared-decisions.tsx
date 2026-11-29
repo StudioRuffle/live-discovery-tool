@@ -15,5 +15,6 @@ export function SharedDecisions({ token, initialComments, ...view }: { token: st
     },
     false
   );
-  return <DecisionsView {...view} nav comments={comments} />;
+  const pdfUrl = `/.netlify/functions/strategy-pdf?token=${token}&look=${view.look}`;
+  return <DecisionsView {...view} nav pdfUrl={pdfUrl} comments={comments} />;
 }

@@ -6,6 +6,7 @@ import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
 import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
 import { LogoMark } from "@/components/logo";
 import { CommentBar, CommentSlot, CommentsProvider, LooseComments, useCommentsContext, type CommentItem, type CommentsApi } from "./comments";
+import { usePdf } from "./use-pdf";
 import "./decisions.css";
 
 // Skim keeps every Rule and Proof folded; Read opens them all (the client page's menu bar switches it).
@@ -62,10 +63,11 @@ const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built 
 // client-facing discovery tool's colours: maroon ground with the grain glow, frosted maroon panels, coral titles.
 export type Look = "plain" | "discovery";
 
-export function DecisionsView({ data, editor, look = "plain", nav = false, logoUrl, comments = null }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean; logoUrl?: string; comments?: CommentsApi | null }) {
+export function DecisionsView({ data, editor, look = "plain", nav = false, logoUrl, pdfUrl, comments = null }: { data: ViewData; editor?: EditorApi; look?: Look; nav?: boolean; logoUrl?: string; pdfUrl?: string; comments?: CommentsApi | null }) {
   const root = useRef<HTMLDivElement>(null);
   const editing = Boolean(editor);
   const disco = look === "discovery" && !editing;
+  const pdf = usePdf(pdfUrl);
   const [mode, setMode] = useState<ReadMode>("skim");
 
   // Mark the page as scripted, so the resting (no-JS) state is the finished
@@ -138,6 +140,7 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           branded={disco}
           title={data.brand}
           logoUrl={logoUrl}
+          pdf={pdf}
           mode={mode}
           onMode={setMode}
         />
@@ -273,8 +276,8 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
             </h2>
             <p className="dx-close-text">Save it as a PDF to share with your team, or start again from the top.</p>
             <div className="dx-close-actions">
-              <button type="button" className="dx-close-btn dx-close-primary" onClick={() => window.print()}>
-                Download PDF
+              <button type="button" className="dx-close-btn dx-close-primary" onClick={pdf.download} disabled={pdf.busy}>
+                {pdf.label}
               </button>
               <a href="#top" className="dx-close-btn" onClick={(e) => scrollToId(e, "top")}>
                 Back to top
