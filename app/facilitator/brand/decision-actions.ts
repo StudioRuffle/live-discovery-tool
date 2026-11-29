@@ -7,6 +7,7 @@ import type { Evidence } from "@/lib/brand/evidence";
 import type { GenerationDoc } from "@/lib/brand/generate";
 import { DECISIONS, OVERVIEW_ID, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
 import { writeDecision, writeOverview } from "@/lib/brand/generate-decisions";
+import { PUBLISHED_ID, isTextKey, viewFromRows, type Published } from "@/lib/brand/view";
 import { requireFacilitator } from "../actions";
 
 // Server actions for the decision-based strategy. The draft page calls
@@ -138,11 +139,14 @@ export async function generateOverview(strategyId: string): Promise<OverviewResu
     const { data: rows } = await supabase.from("brand_strategy_sections").select("section_id, content, status").eq("strategy_id", strategyId);
     const decisions: Record<string, DecisionContent> = {};
     for (const r of rows ?? []) {
-      if (r.section_id !== OVERVIEW_ID && r.status === "done" && r.content) decisions[r.section_id as string] = r.content as DecisionContent;
+      if (DECISIONS.some((d) => d.id === r.section_id) && r.status === "done" && r.content) decisions[r.section_id as string] = r.content as DecisionContent;
     }
     if (Object.keys(decisions).length === 0) throw new Error("Write the decisions first.");
 
-    const content = await writeOverview(createAnthropic(), gen, decisions);
+    const written = await writeOverview(createAnthropic(), gen, decisions);
+    // Rewriting the headline and summaries leaves the page wording set by hand.
+    const before = (rows ?? []).find((r) => r.section_id === OVERVIEW_ID)?.content as OverviewContent | null | undefined;
+    const content: OverviewContent = { ...written, text: before?.text };
     const { error } = await supabase
       .from("brand_strategy_sections")
       .update({ status: "done", content, edited: false, error: null, updated_at: new Date().toISOString() })
@@ -190,6 +194,7 @@ export async function saveOverview(input: { strategyId: string; content: Overvie
       how_you_show_up: clean(c.phases?.how_you_show_up),
     },
     never: (c.never ?? []).map((n) => ({ title: clean(n.title), reason: clean(n.reason) })).filter((n) => n.title),
+    text: Object.fromEntries(Object.entries(c.text ?? {}).filter(([key]) => isTextKey(key)).map(([key, value]) => [key, clean(value).slice(0, 600)])),
   };
   const supabase = createAdminClient();
   const { error } = await supabase
@@ -200,33 +205,26 @@ export async function saveOverview(input: { strategyId: string; content: Overvie
   return { ok: true, content };
 }
 
-// Marks the draft final. The decisions are already saved as shown, so this
-// only stamps the draft; the share link then serves what is saved.
-export async function finaliseDecisions(strategyId: string): Promise<{ ok: boolean; error?: string; finalisedAt?: string }> {
+// Copies the draft as it stands into the version the client sees. Editing
+// carries on afterwards; the client's page only changes on the next publish.
+export async function publishDecisions(strategyId: string): Promise<{ ok: boolean; error?: string; published?: Published }> {
   await requireFacilitator();
   const supabase = createAdminClient();
-  const { data: strategy, error } = await supabase.from("brand_strategies").select("evidence").eq("id", strategyId).single();
+  const { data: strategy, error } = await supabase.from("brand_strategies").select("evidence, brand_projects(name)").eq("id", strategyId).single();
   if (error || !strategy) return { ok: false, error: error?.message ?? "Draft not found" };
-  const { data: rows } = await supabase.from("brand_strategy_sections").select("section_id, status").eq("strategy_id", strategyId);
+  const { data: rows } = await supabase.from("brand_strategy_sections").select("section_id, status, content").eq("strategy_id", strategyId);
   const done = new Set((rows ?? []).filter((r) => r.status === "done").map((r) => r.section_id as string));
   if (!done.has(OVERVIEW_ID) || DECISIONS.some((d) => !done.has(d.id))) return { ok: false, error: "Write every decision and the overview first." };
-  const finalisedAt = new Date().toISOString();
-  const { error: saveError } = await supabase.from("brand_strategies").update({ evidence: { ...(strategy.evidence as Evidence), finalisedAt } }).eq("id", strategyId);
-  if (saveError) return { ok: false, error: saveError.message };
-  return { ok: true, finalisedAt };
-}
 
-// Takes a finalised draft back to editing. The share link keeps its address
-// and shows a holding message until it is finalised again.
-export async function reopenDecisions(strategyId: string): Promise<{ ok: boolean; error?: string }> {
-  await requireFacilitator();
-  const supabase = createAdminClient();
-  const { data: strategy, error } = await supabase.from("brand_strategies").select("evidence").eq("id", strategyId).single();
-  if (error || !strategy) return { ok: false, error: error?.message ?? "Draft not found" };
-  const { finalisedAt: _gone, ...rest } = strategy.evidence as Evidence;
-  void _gone;
-  const { error: saveError } = await supabase.from("brand_strategies").update({ evidence: rest }).eq("id", strategyId);
-  return saveError ? { ok: false, error: saveError.message } : { ok: true };
+  const name = (strategy as unknown as { brand_projects: { name: string } | null }).brand_projects?.name ?? "Brand strategy";
+  const published: Published = { view: viewFromRows(shortBrand(name), rows ?? []), at: new Date().toISOString() };
+  const { error: copyError } = await supabase
+    .from("brand_strategy_sections")
+    .upsert({ strategy_id: strategyId, section_id: PUBLISHED_ID, status: "done", content: published, updated_at: published.at }, { onConflict: "strategy_id,section_id" });
+  if (copyError) return { ok: false, error: copyError.message };
+  const { error: saveError } = await supabase.from("brand_strategies").update({ evidence: { ...(strategy.evidence as Evidence), finalisedAt: published.at } }).eq("id", strategyId);
+  if (saveError) return { ok: false, error: saveError.message };
+  return { ok: true, published };
 }
 
 // Chooses how the client page looks: brandless (plain black and white) or

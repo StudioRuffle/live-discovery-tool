@@ -16,7 +16,8 @@ import { PHASES } from "@/lib/phases";
 import type { ViewData } from "@/components/decisions/decisions-view";
 import { loadComments } from "@/lib/brand/comments";
 import { SharedDecisions } from "./shared-decisions";
-import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
+import { shortBrand } from "@/lib/brand/decisions";
+import { PUBLISHED_ID, viewFromRows, type Published } from "@/lib/brand/view";
 
 // The client-facing strategy: a private link, no login. Reads only what a
 // client should see (the finalised wording), never drafts, notes to the team
@@ -89,24 +90,9 @@ export default async function SharedStrategy({ params, searchParams }: { params:
 
   if (data.format === "decisions") {
     const look = asked === "discovery" || asked === "branded" ? "discovery" : asked === "plain" || asked === "brandless" ? "plain" : data.look === "branded" ? "discovery" : "plain";
-    const overview = data.content.get(OVERVIEW_ID) as unknown as OverviewContent | undefined;
-    const view: ViewData = {
-      brand: shortBrand(data.name),
-      headline: overview?.headline ?? "",
-      phases: PHASE_ORDER.map((phase, i) => ({
-        id: phase,
-        order: i + 1,
-        name: PHASE_NAME[phase],
-        blurb: blurb(phase, shortBrand(data.name)),
-        summary: overview?.phases?.[phase] ?? "",
-        decisions: DECISIONS.filter((d) => d.phase === phase).map((d) => ({
-          id: d.id,
-          title: d.title,
-          content: (data.content.get(d.id) as unknown as DecisionContent | undefined) ?? null,
-        })),
-      })),
-      never: overview?.never ?? [],
-    };
+    // The published copy. A strategy finalised before there were copies is read as it stands.
+    const published = data.content.get(PUBLISHED_ID) as unknown as Published | undefined;
+    const view: ViewData = published?.view ?? viewFromRows(shortBrand(data.name), [...data.content].map(([section_id, content]) => ({ section_id, content })));
     return <SharedDecisions token={token} initialComments={data.comments} data={view} look={look} logoUrl={data.hasLogo ? `/s/${token}/logo` : undefined} />;
   }
 

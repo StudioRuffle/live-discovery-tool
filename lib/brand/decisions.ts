@@ -186,6 +186,7 @@ export interface OverviewContent {
   headline: string;
   phases: Record<PhaseId, string>; // one summary sentence per phase
   never: NeverItem[];
+  text?: Record<string, string>; // the rest of the page's wording, where changed (see view.ts)
 }
 
 export const emptyDecision = (): DecisionContent => ({ call: "", rule: "", proof: "" });

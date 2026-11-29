@@ -2,14 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { DecisionsView, type EditorApi, type ViewData } from "@/components/decisions/decisions-view";
-import { DECISIONS, OVERVIEW_ID, PHASE_NAME, PHASE_ORDER, blurb, type DecisionContent, type NeverItem, type OverviewContent } from "@/lib/brand/decisions";
+import { DECISIONS, OVERVIEW_ID, type DecisionContent, type NeverItem, type OverviewContent } from "@/lib/brand/decisions";
+import { buildView, sameView, type Published } from "@/lib/brand/view";
 import { useComments } from "@/components/decisions/comments";
 import type { StrategyComment } from "@/lib/brand/comments";
 import { deleteComment, listStrategyComments, replyToComment, resolveComments } from "../../../comment-actions";
 import { SITE_URL } from "@/lib/site-config";
 import type { PhaseId } from "@/lib/types";
 import { createShareLink, describeDraftImages, revokeShareLink } from "../../../strategy-actions";
-import { finaliseDecisions, generateDecision, generateOverview, reopenDecisions, saveDecision, saveOverview, setStrategyLook } from "../../../decision-actions";
+import { generateDecision, generateOverview, publishDecisions, saveDecision, saveOverview, setStrategyLook } from "../../../decision-actions";
 
 type Status = "pending" | "generating" | "done" | "error";
 
@@ -43,7 +44,7 @@ export function DecisionsEditor({
   rows,
   overview: initialOverview,
   pendingImages,
-  finalisedAt: initialFinalisedAt,
+  published: initialPublished,
   shareToken: initialShareToken,
   look: initialLook,
   comments: initialComments,
@@ -53,7 +54,7 @@ export function DecisionsEditor({
   rows: DecisionRow[];
   overview: OverviewRow;
   pendingImages: number;
-  finalisedAt: string | null;
+  published: Published | null;
   shareToken: string | null;
   look: "branded" | "brandless";
   comments: StrategyComment[] | null;
@@ -74,7 +75,10 @@ export function DecisionsEditor({
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [finalisedAt, setFinalisedAt] = useState<string | null>(initialFinalisedAt);
+  const [published, setPublished] = useState<Published | null>(initialPublished);
+  const [publishing, setPublishing] = useState(false);
+  // Saves still on their way, which Publish waits for.
+  const saving = useRef(new Set<Promise<unknown>>());
   const [shareToken, setShareToken] = useState<string | null>(initialShareToken);
   const [copied, setCopied] = useState(false);
   const [look, setLook] = useState<"branded" | "brandless">(initialLook);
@@ -87,7 +91,6 @@ export function DecisionsEditor({
     latest.current = { decisions, overview };
   });
 
-  const locked = finalisedAt !== null;
   const running = busy.size > 0 || progress !== null;
   const written = DECISIONS.filter((d) => decisions[d.id]?.content).length;
   const allWritten = written === DECISIONS.length && overview.content !== null;
@@ -173,7 +176,12 @@ export function DecisionsEditor({
   }
 
   async function commit(id: string) {
-    if (locked) return;
+    const work = save(id);
+    saving.current.add(work);
+    await work.finally(() => saving.current.delete(work));
+  }
+
+  async function save(id: string) {
     if (id === OVERVIEW_ID) {
       const content = latest.current.overview.content;
       if (!content) return;
@@ -195,6 +203,7 @@ export function DecisionsEditor({
   const editor: EditorApi = {
     busy,
     onHeadline: (text) => patchOverview((c) => ({ ...c, headline: text })),
+    onText: (key, value) => patchOverview((c) => ({ ...c, text: { ...c.text, [key]: value } })),
     onSummary: (phase: PhaseId, text) => patchOverview((c) => ({ ...c, phases: { ...c.phases, [phase]: text } })),
     onNever: (i, patch: Partial<NeverItem>) => patchOverview((c) => ({ ...c, never: c.never.map((n, k) => (k === i ? { ...n, ...patch } : n)) })),
     onNeverAdd: () => patchOverview((c) => ({ ...c, never: [...c.never, { title: "", reason: "" }] })),
@@ -214,38 +223,29 @@ export function DecisionsEditor({
     onCommit: (id) => void commit(id),
   };
 
+  const written_ = (id: string) => decisions[id]?.content;
+  const draft = buildView(brand, written_, overview.content, true);
   const view: ViewData = {
-    brand,
-    headline: overview.content?.headline ?? "",
-    phases: PHASE_ORDER.map((phase, i) => ({
-      id: phase,
-      order: i + 1,
-      name: PHASE_NAME[phase],
-      blurb: blurb(phase, brand),
-      summary: overview.content?.phases[phase] ?? "",
-      decisions: DECISIONS.filter((d) => d.phase === phase).map((d) => ({
-        id: d.id,
-        title: d.title,
-        content: decisions[d.id]?.content ?? null,
-        status: decisions[d.id]?.status,
-        error: decisions[d.id]?.error,
-      })),
-    })),
-    never: overview.content?.never ?? [],
+    ...draft,
+    phases: draft.phases.map((p) => ({ ...p, decisions: p.decisions.map((d) => ({ ...d, status: decisions[d.id]?.status, error: decisions[d.id]?.error })) })),
   };
+  // What publishing now would show the client, set against what they see.
+  const changed = published !== null && !sameView(buildView(brand, written_, overview.content), published.view);
 
-  async function finalise() {
+  async function publish() {
     setError(null);
-    const r = await finaliseDecisions(strategyId);
-    if (r.ok && r.finalisedAt) setFinalisedAt(r.finalisedAt);
-    else setError(r.error ?? "Couldn't finalise.");
-  }
-
-  async function reopen() {
-    setError(null);
-    const r = await reopenDecisions(strategyId);
-    if (r.ok) setFinalisedAt(null);
-    else setError(r.error ?? "Couldn't reopen.");
+    setPublishing(true);
+    try {
+      // Let the field just left finish saving, so it is part of what is published.
+      await new Promise((r) => setTimeout(r, 0));
+      await Promise.all(saving.current);
+      const r = await publishDecisions(strategyId);
+      if (r.ok && r.published) setPublished(r.published);
+      else setError(r.error ?? "Couldn't publish.");
+    } catch {
+      setError("Couldn't publish. Check your connection and try again.");
+    }
+    setPublishing(false);
   }
 
   async function turnOnShare() {
@@ -290,17 +290,17 @@ export function DecisionsEditor({
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        {!locked && written === 0 && (
+        {written === 0 && (
           <button type="button" onClick={() => writeAll(false)} disabled={running} className="rounded-xl glass-btn px-5 py-2.5 font-medium disabled:opacity-50">
             {progress ?? "Write the strategy"}
           </button>
         )}
-        {!locked && written > 0 && written < DECISIONS.length && (
+        {written > 0 && written < DECISIONS.length && (
           <button type="button" onClick={() => writeAll(false)} disabled={running} className="rounded-xl glass-btn px-5 py-2.5 font-medium disabled:opacity-50">
             {progress ?? `Write the missing decisions (${DECISIONS.length - written})`}
           </button>
         )}
-        {!locked && written === DECISIONS.length && (
+        {written === DECISIONS.length && (
           <>
             <button type="button" onClick={() => void writeTop()} disabled={running} className="rounded-xl glass px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
               {busy.has(OVERVIEW_ID) ? "Writing…" : "Rewrite headline and summaries"}
@@ -317,23 +317,19 @@ export function DecisionsEditor({
             </button>
           </>
         )}
-        {!locked && allWritten && (
-          <button type="button" onClick={finalise} disabled={running} className="rounded-xl border border-brand px-5 py-2.5 font-semibold text-white transition hover:bg-brand/20 disabled:opacity-50">
-            Finalise strategy
+        {allWritten && (!published || changed) && (
+          <button type="button" onClick={publish} disabled={running || publishing} className="rounded-xl border border-brand px-5 py-2.5 font-semibold text-white transition hover:bg-brand/20 disabled:opacity-50">
+            {publishing ? "Publishing…" : published ? "Publish updates" : "Publish strategy"}
           </button>
         )}
         {progress && written > 0 && <span className="text-sm text-white/60">{progress}</span>}
-        {!locked && savedAt && !running && <span className="text-sm text-white/40">Saved</span>}
-
-        {locked && (
-          <span className="flex items-center gap-3 text-sm text-white/70">
-            <span className="rounded-lg bg-emerald-400/20 px-3 py-1 font-medium text-emerald-200">Final version</span>
-            <button type="button" onClick={reopen} className="underline hover:text-white">
-              Reopen to edit
-            </button>
+        {savedAt && !running && <span className="text-sm text-white/40">Saved</span>}
+        {published && (
+          <span className={`rounded-lg px-3 py-1 text-sm font-medium ${changed ? "bg-amber-300/20 text-amber-100" : "bg-emerald-400/20 text-emerald-200"}`}>
+            {changed ? "Client still sees the last published version" : "Client sees this version"}
           </span>
         )}
-        {locked &&
+        {published &&
           (shareToken ? (
             <span className="flex flex-wrap items-center gap-2 text-sm">
               <input readOnly value={shareUrl} onFocus={(e) => e.currentTarget.select()} aria-label="Share link" className="w-64 rounded-lg glass-field px-3 py-2 text-white/80" />
@@ -391,7 +387,7 @@ export function DecisionsEditor({
         )}
       </div>
 
-      {!locked && written === 0 && !running && (
+      {written === 0 && !running && (
         <p className="max-w-2xl text-white/60">
           Writes fourteen decisions under the four phases, plus the headline, a summary per phase and a Never do list, from the answers and documents in this draft. Then edit anything right on the page.
         </p>
@@ -400,7 +396,7 @@ export function DecisionsEditor({
       {initialComments === null && <p className="text-sm text-white/45 print:hidden">Client comments are off until migration 0017 has been run in Supabase.</p>}
 
       <div className="overflow-hidden rounded-2xl border border-white/10">
-        <DecisionsView data={view} comments={comments} editor={locked ? undefined : editor} look={look === "branded" ? "discovery" : "plain"} />
+        <DecisionsView data={view} comments={comments} editor={editor} look={look === "branded" ? "discovery" : "plain"} />
       </div>
     </div>
   );

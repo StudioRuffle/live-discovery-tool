@@ -2158,3 +2158,11 @@
     transform: translateX(-50%) !important;
   }
 }
+
+/* Draft page only: the wording that is plain text on the client's page. */
+.dx-edit .dx-pill { display: block; margin-inline: auto; }
+.dx .dx-label-input { background: none; border: 0; padding: 0; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; }
+.dx .dx-label-input:focus-visible { outline: 1px solid rgba(255, 255, 255, 0.5); outline-offset: 4px; }
+.dx-close-extra { display: grid; gap: 12px; max-width: 360px; margin: 28px auto 0; font-size: 14px; }
+.dx-close-extra label > span { display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.68); }
+.dx.dx-edit .dx-eyebrow .dx-input { text-transform: inherit; letter-spacing: inherit; }

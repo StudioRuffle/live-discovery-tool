@@ -8,6 +8,7 @@ import { deleteStrategy } from "../../../strategy-actions";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { StrategyDraft, type DraftSection } from "./strategy-draft";
 import { loadComments } from "@/lib/brand/comments";
+import { PUBLISHED_ID, viewFromRows, type Published } from "@/lib/brand/view";
 import { DecisionsEditor, type DecisionRow, type OverviewRow } from "./decisions-editor";
 import { DECISIONS, OVERVIEW_ID, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
 
@@ -82,6 +83,16 @@ export default async function StrategyPage({
     error: (overviewRow?.error as string | null) ?? null,
   };
 
+  // A strategy finalised before published copies existed gets one now, before
+  // anything can be edited, so the client keeps seeing exactly what was shared.
+  let published = (byId.get(PUBLISHED_ID)?.content as Published | undefined) ?? null;
+  if (isDecisions && !published && evidence.finalisedAt) {
+    published = { view: viewFromRows(shortBrand(projectName), rows ?? []), at: evidence.finalisedAt };
+    const { error } = await supabase.from("brand_strategy_sections").upsert({ strategy_id: strategyId, section_id: PUBLISHED_ID, status: "done", content: published }, { onConflict: "strategy_id,section_id" });
+    // Without the copy, editing would show on the client's page straight away.
+    if (error) throw new Error(error.message);
+  }
+
   return (
     <main className="relative min-h-screen px-6 pb-24 pt-20 text-white sm:px-8">
       <div className="relative z-10 mx-auto flex w-full max-w-6xl flex-col gap-8">
@@ -98,7 +109,7 @@ export default async function StrategyPage({
             </form>
           </div>
           <p className="text-white/50">
-            A draft written from the answers and documents as they were when it was started. Edit anything on the page, then finalise it and share the link.
+            A draft written from the answers and documents as they were when it was started. Edit anything on the page, then publish it and share the link. The client only sees what you publish.
           </p>
         </div>
         {isDecisions ? (
@@ -108,7 +119,7 @@ export default async function StrategyPage({
             rows={decisionRows}
             overview={overview}
             pendingImages={undescribedImages(evidence).length}
-            finalisedAt={evidence.finalisedAt ?? null}
+            published={published}
             shareToken={evidence.shareToken ?? null}
             comments={isDecisions ? await loadComments(supabase, strategyId) : null}
           look={evidence.look ?? "brandless"}

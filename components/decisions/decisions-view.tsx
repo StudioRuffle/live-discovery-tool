@@ -3,6 +3,7 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { PhaseId } from "@/lib/types";
 import type { DecisionContent, NeverItem } from "@/lib/brand/decisions";
+import { defaultText } from "@/lib/brand/view";
 import { DecisionsNav, scrollToId, type ReadMode } from "./decisions-nav";
 import { LogoMark } from "@/components/logo";
 import { CommentBar, CommentSlot, CommentsProvider, LooseComments, useCommentsContext, type CommentItem, type CommentsApi } from "./comments";
@@ -39,12 +40,14 @@ export interface ViewData {
   headline: string;
   phases: ViewPhase[];
   never: NeverItem[];
+  text?: Record<string, string>; // titles, labels and other wording; anything missing reads as usual
 }
 
 // Everything the editor needs to change the data. Passing it turns on editing.
 export interface EditorApi {
   busy: ReadonlySet<string>; // decision ids (and "overview") being written
   onHeadline(text: string): void;
+  onText(key: string, value: string): void;
   onSummary(phase: PhaseId, text: string): void;
   onNever(index: number, patch: Partial<NeverItem>): void;
   onNeverAdd(): void;
@@ -57,8 +60,6 @@ export interface EditorApi {
 
 const noSubscribe = () => () => {};
 
-const FLOW_TEXT = "Every line changes what a designer or copywriter does. Built on your thoughts and insights.";
-
 // "plain" is the black Figma look. "discovery" is the same page, same sizes and spacing, in the
 // client-facing discovery tool's colours: maroon ground with the grain glow, frosted maroon panels, coral titles.
 export type Look = "plain" | "discovery";
@@ -68,6 +69,11 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
   const editing = Boolean(editor);
   const disco = look === "discovery" && !editing;
   const pdf = usePdf(pdfUrl);
+  const t = { ...defaultText(data.brand), ...data.text };
+  // One line of page wording: plain on the client page, editable where it sits on the draft.
+  const line = (key: string, label: string, className = "", center = false) => (
+    <Field value={t[key]} editable={editing} onChange={(v) => editor?.onText(key, v)} onBlur={() => editor?.onCommit("overview")} className={className} placeholder={label} center={center} />
+  );
   const [mode, setMode] = useState<ReadMode>("skim");
 
   // Mark the page as scripted, so the resting (no-JS) state is the finished
@@ -120,8 +126,8 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           { target: `${d.id}:quote`, section: p.name, label: `${d.title} · Quote` },
         ]),
     ]),
-    { target: "never", section: "Never Do", label: "Section" },
-    ...data.never.map((n) => ({ target: neverTarget(n.title), section: "Never Do", label: n.title })),
+    { target: "never", section: t.never_title, label: "Section" },
+    ...data.never.map((n) => ({ target: neverTarget(n.title), section: t.never_title, label: n.title })),
   ];
   const commenting = Boolean(comments && (comments.mode || comments.active));
 
@@ -165,12 +171,12 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
               !disco && <span className="dx-nav-title">{data.brand}</span>
             )}
           </span>
-          <span className="dx-cover-tag">Brand Strategy</span>
+          <span className="dx-cover-tag">{t.tag}</span>
         </div>
       )}
       <header className="dx-hero">
         <p className="dx-eyebrow dx-rise" style={{ animationDelay: "0ms" }}>
-          {data.brand} Brand Strategy
+          {line("eyebrow", "The line above the headline", "", true)}
         </p>
         <h1 className="dx-headline dx-rise" style={{ animationDelay: "90ms" }}>
           {!editing && data.headline.includes(":") ? (
@@ -186,10 +192,12 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           )}
         </h1>
         <CommentSlot target="headline" label="the headline" />
-        <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
-          {FLOW_TEXT}
-        </p>
-        <CommentSlot target="note" label="the note under the headline" />
+        {(editing || t.note) && (
+          <p className="dx-pill dx-rise" style={{ animationDelay: "200ms" }}>
+            {line("note", "A note under the headline (blank hides it)", "", true)}
+          </p>
+        )}
+        {t.note && <CommentSlot target="note" label="the note under the headline" />}
       </header>
 
       <Flow data={data} editing={editing} editor={editor} linked={new Set(data.phases.filter((p) => p.decisions.some((d) => d.content && !d.content.excluded && d.content.call)).map((p) => p.id))} />
@@ -204,14 +212,14 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
               <div className="dx-side">
                 <h2 id={`${phase.id}-t`} className="dx-display dx-phase-title">
                   <span>{phase.order}.</span>
-                  <span>{phase.name}</span>
+                  <span>{line(`name:${phase.id}`, "Section name")}</span>
                 </h2>
-                <p className="dx-phase-blurb">{phase.blurb}</p>
+                {(editing || phase.blurb) && <p className="dx-phase-blurb">{line(`blurb:${phase.id}`, "The question under the title (blank hides it)")}</p>}
                 <CommentSlot target={`phase:${phase.id}`} label={phase.name} />
               </div>
               <div className="dx-list">
                 {shown.map((d) => (
-                  <Decision key={d.id} d={d} editor={editor} />
+                  <Decision key={d.id} d={d} editor={editor} text={t} />
                 ))}
               </div>
             </div>
@@ -224,10 +232,10 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           <div className="dx-never-box">
             <div className="dx-side">
               <h2 id="never-t" className="dx-display dx-phase-title">
-                Never Do
+                {line("never_title", "Never Do title")}
               </h2>
-              <p className="dx-phase-blurb">Said directly or ruled out by votes.</p>
-              <CommentSlot target="never" label="Never Do" />
+              {(editing || t.never_blurb) && <p className="dx-phase-blurb">{line("never_blurb", "The line under it (blank hides it)")}</p>}
+              <CommentSlot target="never" label={t.never_title} />
             </div>
             <ul className="dx-never-list">
               {data.never.map((n, i) => (
@@ -267,22 +275,35 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
         </section>
       )}
 
-      {nav && !editing && (
+      {(nav || editing) && (
         <section className="dx-close" aria-labelledby="close-t">
           <div className="dx-close-card">
-            <p className="dx-eyebrow">{data.brand} Brand Strategy</p>
+            <p className="dx-eyebrow">{t.eyebrow}</p>
             <h2 id="close-t" className="dx-display dx-close-title">
-              The whole strategy, in one place.
+              {line("close_title", "Closing title", "", true)}
             </h2>
-            <p className="dx-close-text">Save it as a PDF to share with your team, or start again from the top.</p>
-            <div className="dx-close-actions">
+            {(editing || t.close_text) && <p className="dx-close-text">{line("close_text", "Closing line (blank hides it)", "", true)}</p>}
+            {editing && (
+              // Wording with no place of its own on this page.
+              <div className="dx-close-extra">
+                <label>
+                  <span>Brand name (menu and PDF cover)</span>
+                  {line("brand", "Brand name", "", true)}
+                </label>
+                <label>
+                  <span>PDF cover tag</span>
+                  {line("tag", "PDF cover tag", "", true)}
+                </label>
+              </div>
+            )}
+            {!editing && <div className="dx-close-actions">
               <button type="button" className="dx-close-btn dx-close-primary" onClick={pdf.download} disabled={pdf.busy}>
                 {pdf.label}
               </button>
               <a href="#top" className="dx-close-btn" onClick={(e) => scrollToId(e, "top")}>
                 Back to top
               </a>
-            </div>
+            </div>}
           </div>
         </section>
       )}
@@ -364,7 +385,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
       <>
         <h2 className="dx-display dx-box-title">
           <span>{p.order}.</span>
-          <span>{p.name}</span>
+          <span><Field value={p.name} editable={editing} onChange={(v) => editor?.onText(`name:${p.id}`, v)} onBlur={() => editor?.onCommit("overview")} placeholder="Section name" /></span>
         </h2>
         <Field value={p.summary} editable={editing} onChange={(v) => editor?.onSummary(p.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
       </>
@@ -405,7 +426,7 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
           <>
             <h2 className="dx-display dx-box-title">
               <span>{d.order}.</span>
-              <span>{d.name}</span>
+              <span><Field value={d.name} editable={editing} onChange={(v) => editor?.onText(`name:${d.id}`, v)} onBlur={() => editor?.onCommit("overview")} placeholder="Section name" /></span>
             </h2>
             <Field value={d.summary} editable={editing} onChange={(v) => editor?.onSummary(d.id, v)} onBlur={() => editor?.onCommit("overview")} className="dx-box-text" placeholder="Summary" />
           </>
@@ -416,20 +437,23 @@ function Flow({ data, editing, editor, linked }: { data: ViewData; editing: bool
 
 // --- one decision ---------------------------------------------------------
 
-function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
+function Decision({ d, editor, text }: { d: ViewDecision; editor?: EditorApi; text: Record<string, string> }) {
   const editing = Boolean(editor);
   const c = d.content;
   const busy = editor?.busy.has(d.id) ?? false;
   const [instruction, setInstruction] = useState("");
   const set = (patch: Partial<DecisionContent>) => editor?.onDecision(d.id, patch);
   const commit = () => editor?.onCommit(d.id);
+  const title = <Field value={d.title} editable={editing} onChange={(v) => editor?.onText(`title:${d.id}`, v)} onBlur={() => editor?.onCommit("overview")} placeholder="Title" />;
+  // Rule and Proof are the same two words on every decision, so one edit renames them all.
+  const rename = (key: string) => editor && ((v: string) => editor.onText(key, v));
 
   if (!c) {
     // Only the editor ever sees a decision that hasn't been written.
     return (
       <article className="dx-decision" data-active="true">
         <div className="dx-d-main">
-          <h3 className="dx-display dx-d-label">{d.title}</h3>
+          <h3 className="dx-display dx-d-label">{title}</h3>
           <p className="dx-call dx-waiting">
             {busy || d.status === "generating" ? "Writing…" : d.status === "error" ? d.error || "This one didn't write." : "Not written yet."}
           </p>
@@ -448,14 +472,14 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
   return (
     <article className={`dx-decision${c.excluded ? " dx-hidden" : ""}${busy ? " dx-busy" : ""}`} data-active="true">
       <div className="dx-d-main">
-        <h3 className="dx-display dx-d-label">{d.title}</h3>
+        <h3 className="dx-display dx-d-label">{title}</h3>
         <Field value={c.call} editable={editing} onChange={(v) => set({ call: v })} onBlur={commit} className="dx-call" placeholder="The call" />
       </div>
       <CommentSlot target={d.id} label={d.title} place="corner" />
-      <Disclosure label="Rule" forceOpen={editing} target={`${d.id}:rule`} about={`the ${d.title} rule`}>
+      <Disclosure label={text.rule_label} onLabel={rename("rule_label")} onLabelDone={() => editor?.onCommit("overview")} forceOpen={editing} target={`${d.id}:rule`} about={`the ${d.title} rule`}>
         <Field value={c.rule} editable={editing} onChange={(v) => set({ rule: v })} onBlur={commit} className="dx-body" placeholder="The rule" />
       </Disclosure>
-      <Disclosure label="Proof" forceOpen={editing} target={`${d.id}:proof`} about={`the ${d.title} proof`} holds={`${d.id}:quote`}>
+      <Disclosure label={text.proof_label} onLabel={rename("proof_label")} onLabelDone={() => editor?.onCommit("overview")} forceOpen={editing} target={`${d.id}:proof`} about={`the ${d.title} proof`} holds={`${d.id}:quote`}>
         <Field value={c.proof} editable={editing} onChange={(v) => set({ proof: v })} onBlur={commit} className="dx-body" placeholder="The proof" />
         {(c.quote || editing) && (
           <figure className="dx-quote-wrap">
@@ -504,7 +528,7 @@ function Decision({ d, editor }: { d: ViewDecision; editor?: EditorApi }) {
 }
 
 // A Rule or Proof row that opens smoothly under its decision.
-function Disclosure({ label, children, forceOpen, target, about, holds }: { label: string; children: React.ReactNode; forceOpen?: boolean; target: string; about: string; holds?: string }) {
+function Disclosure({ label, onLabel, onLabelDone, children, forceOpen, target, about, holds }: { onLabel?: (v: string) => void; onLabelDone?: () => void; label: string; children: React.ReactNode; forceOpen?: boolean; target: string; about: string; holds?: string }) {
   // A thread on something inside the row (its quote) holds the row open.
   const held = useCommentsContext()?.active === holds && Boolean(holds);
   const mode = useContext(ReadContext);
@@ -519,10 +543,16 @@ function Disclosure({ label, children, forceOpen, target, about, holds }: { labe
   const isOpen = forceOpen || held || (mode === "read") !== flipped;
   return (
     <div className="dx-disc" data-open={isOpen}>
-      <button type="button" className="dx-disc-btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setFlipped((f) => !f)} disabled={forceOpen}>
-        <span>{label}</span>
-        <span className="dx-disc-icon" aria-hidden="true" />
-      </button>
+      {onLabel ? (
+        <div className="dx-disc-btn">
+          <input className="dx-label-input" value={label} onChange={(e) => onLabel(e.target.value)} onBlur={onLabelDone} aria-label="Name of this row (changes every one)" size={Math.max(4, label.length + 1)} />
+        </div>
+      ) : (
+        <button type="button" className="dx-disc-btn" aria-expanded={isOpen} aria-controls={id} onClick={() => setFlipped((f) => !f)} disabled={forceOpen}>
+          <span>{label}</span>
+          <span className="dx-disc-icon" aria-hidden="true" />
+        </button>
+      )}
       <div id={id} role="region" aria-label={label} className="dx-disc-body" inert={!isOpen}>
         <div>
           <div className="dx-disc-text">{children}</div>
