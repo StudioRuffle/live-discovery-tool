@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { toAUDeep } from "./au";
 import { IMAGE_UNREADABLE, type Evidence, type EvidenceItem, type EvidenceQuote } from "./evidence";
 import { SECTIONS, type StrategySection } from "./sections";
 
@@ -90,7 +91,7 @@ Rules:
 - Where the evidence is missing for something this section needs, say what is missing in "toConfirm" instead of filling the gap.
 - "toConfirm" is for items specific to this section, at most three. Do not add a note that only one person answered, or that more responses are needed in general: that caveat appears once, on the strategy on a page. You may still say in the summary that a result is one person's view.
 - The "ourCall" is Studio Ruffle's recommendation: one clear decision, written as a statement, not a question.
-- Write in plain, confident, human language that a senior client would respect. Short sentences. Australian-style spelling (colour, organisation). No hype, no jargon, no em dashes, no filler such as "it is important to note".
+- Write in plain, confident, human language that a senior client would respect. Short sentences. Australian English with British spelling (socialise, organisation, colour, centre, analyse, program). No hype, no jargon, no em dashes, no filler such as "it is important to note".
 - Confirmed answers: where the prompt includes a "Confirmed by Studio Ruffle" list, those are facts the team has settled in conversation. Treat them as true, ahead of anything in the evidence that conflicts, and use them wherever they bear on this section, even if they were given for another section. Never put a point in "toConfirm" that a confirmed answer already settles. An answer that says it is not relevant means drop that point and do not raise it again.
 - Do not repeat what other sections cover. Stay on this section's question.
 - The brand this strategy is for is named on the Project line. Write about that brand only. Do not bring in names, audiences, events or facts from any other client or project, and do not assume the brand is an event.
@@ -368,7 +369,7 @@ export async function writeSection(
     .filter((a) => a.sectionId === section.id)
     .map((a) => ({ question: a.question, answer: a.answer, applied: true }));
 
-  return {
+  return toAUDeep({
     headline: scrub(raw.headline),
     summary: scrub(raw.summary),
     points: (raw.points ?? []).map(scrub).filter(Boolean),
@@ -377,7 +378,7 @@ export async function writeSection(
     toConfirm: toConfirm.map(scrub),
     answers,
     basedOn: describeBasis(section, input, primary.length),
-  };
+  });
 }
 
 
@@ -391,6 +392,7 @@ Rules:
 - Chris's instruction is the authority. Do not invent facts, numbers, names or quotes beyond the current text and the instruction.
 - Keep each part's length and style: a headline is one sentence of at most 24 words; a phase line keeps its label (for example "North Star:") and stays within 25 words; plain, direct language, no filler.
 - Write about the brand named on the Project line only.
+- Write in Australian English with British spelling (socialise, organisation, colour, centre, analyse, program).
 - Return one entry for every selected part, using the part name exactly as given.`;
 
 const REVISE_SCHEMA = {
@@ -467,6 +469,6 @@ export async function reviseParts(
       next.points[i] = label && !value.toLowerCase().startsWith(label.toLowerCase()) ? `${label} ${value}` : value;
     }
   }
-  return next;
+  return toAUDeep(next);
 }
 

@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { toAUDeep } from "./au";
 import type { Evidence } from "./evidence";
 import {
   MODEL,
@@ -40,7 +41,7 @@ Rules:
 - Call: one clear statement, no more than 30 words, no question marks.
 - Rule: one to three short imperative sentences, specific enough to settle an argument in a design review.
 - Proof: one or two sentences, no more than 45 words, using the exact figures from the evidence (for example "5 of 6", "scored 86 out of 100"). Do not restate the call or the rule.
-- Write in plain, confident, human language a senior client would respect. Short sentences. Australian spelling (colour, organisation). No hype, no jargon, no em dashes, no filler such as "it is important to note".
+- Write in plain, confident, human language a senior client would respect. Short sentences. Australian English with British spelling (socialise, organisation, colour, centre, analyse, program). Copy a "transcriptQuote" exactly as it appears; its spelling is tidied afterwards. No hype, no jargon, no em dashes, no filler such as "it is important to note".
 - The brand is named on the Project line. Write about that brand only. Do not bring in names, audiences, events or facts from another client, and do not assume the brand is an event.
 - Do not introduce audience categories the evidence and context do not mention.`;
 
@@ -132,7 +133,7 @@ export async function writeDecision(
     quote = { text: raw.transcriptQuote.trim(), source: "From Discovery Conversation" };
   }
 
-  return { call: scrub(raw.call), rule: scrub(raw.rule), proof: scrub(raw.proof), quote };
+  return toAUDeep({ call: scrub(raw.call), rule: scrub(raw.rule), proof: scrub(raw.proof), quote });
 }
 
 // --- the headline, the phase summaries and Never do ----------------------
@@ -199,7 +200,7 @@ Fill the fields like this:
     never: NeverItem[];
   }>(response, "the overview");
 
-  return {
+  return toAUDeep({
     headline: scrub(raw.headline),
     phases: {
       north_star: scrub(raw.northStar),
@@ -208,5 +209,5 @@ Fill the fields like this:
       how_you_show_up: scrub(raw.howYouShowUp),
     },
     never: (raw.never ?? []).slice(0, 6).map((n) => ({ title: scrub(n.title), reason: scrub(n.reason) })),
-  };
+  });
 }

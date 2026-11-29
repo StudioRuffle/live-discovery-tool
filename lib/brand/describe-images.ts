@@ -1,4 +1,5 @@
 import "server-only";
+import { toAU } from "./au";
 import type Anthropic from "@anthropic-ai/sdk";
 import { IMAGE_UNREADABLE, isOwnStorageUrl, type EvidenceImage } from "./evidence";
 
@@ -38,13 +39,13 @@ async function describeOne(client: Anthropic, image: EvidenceImage): Promise<str
         role: "user",
         content: [
           { type: "image", source: { type: "base64", media_type: type as "image/jpeg", data: buf.toString("base64") } },
-          { type: "text", text: PROMPT },
+          { type: "text", text: `${PROMPT}\n\nWrite in Australian English with British spelling (socialise, organisation, colour, centre, analyse, program). Keep names and any text visible in the picture as they are.` },
         ],
       },
     ],
   });
   const text = response.content.find((b): b is Anthropic.TextBlock => b.type === "text")?.text.trim();
-  return text || IMAGE_UNREADABLE;
+  return text ? toAU(text) : IMAGE_UNREADABLE;
 }
 
 // Describes a batch in parallel. An image that can't be read is marked so it
