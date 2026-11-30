@@ -15,11 +15,14 @@ export interface CommentActions {
   add(target: string, body: string, author: string): Promise<Result>;
   resolve?(ids: string[], resolved: boolean): Promise<{ ok: boolean; error?: string }>;
   remove?(id: string): Promise<{ ok: boolean; error?: string }>;
+  archive?(): Promise<{ ok: boolean; error?: string; ids?: string[]; archived?: StrategyComment[] }>;
 }
 
 export interface CommentsApi {
   team: boolean;
   comments: StrategyComment[];
+  archived: StrategyComment[]; // cleared off the page; the team can still read them
+  setArchived(list: StrategyComment[]): void;
   openCount: number;
   mode: boolean;
   setMode(on: boolean): void;
@@ -33,7 +36,8 @@ const Context = createContext<CommentsApi | null>(null);
 export const CommentsProvider = Context.Provider;
 export const useCommentsContext = () => useContext(Context);
 
-export function useComments(initial: StrategyComment[] | null | undefined, actions: CommentActions | null, team: boolean): CommentsApi | null {
+export function useComments(initial: StrategyComment[] | null | undefined, actions: CommentActions | null, team: boolean, initialArchived: StrategyComment[] = []): CommentsApi | null {
+  const [archived, setArchived] = useState(initialArchived);
   const [comments, setComments] = useState<StrategyComment[]>(initial ?? []);
   const [mode, setModeState] = useState(false);
   const [active, setActive] = useState<string | null>(null);
@@ -58,6 +62,8 @@ export function useComments(initial: StrategyComment[] | null | undefined, actio
   return {
     team,
     comments,
+    archived,
+    setArchived,
     openCount: comments.filter((c) => !c.resolvedAt && !c.fromTeam).length,
     mode,
     setMode: (on) => {
@@ -277,6 +283,22 @@ function AllComments({ api, items, onClose }: { api: CommentsApi; items: Comment
             </button>
           </li>
         ))}
+        {api.team && api.archived.length > 0 && (
+          <>
+            <li className="dx-c-archive-title">Archived · {api.archived.length}</li>
+            {api.archived.map((c) => (
+              <li key={c.id} className="dx-c-entry dx-c-archived">
+                <span className="dx-c-where">{items.find((i) => i.target === c.target)?.label.replace(/^Section$/, items.find((i) => i.target === c.target)!.section) ?? c.target}</span>
+                <span className="dx-c-item" data-done="true">
+                  <span className="dx-c-who">
+                    {c.author} · {when(c.createdAt)}
+                  </span>
+                  <span className="dx-c-body">{c.body}</span>
+                </span>
+              </li>
+            ))}
+          </>
+        )}
       </ul>
     </aside>
   );
@@ -286,10 +308,29 @@ function AllComments({ api, items, onClose }: { api: CommentsApi; items: Comment
 export function CommentBar({ items }: { items: CommentItem[] }) {
   const api = useCommentsContext();
   const [listing, setListing] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const last = useRef<string | null>(null);
   if (!api) return null;
   const { team, mode, openCount, comments } = api;
-  if (team ? comments.length === 0 : !mode) return null;
+  const archivedCount = team ? api.archived.length : 0;
+  if (team ? comments.length === 0 && archivedCount === 0 : !mode) return null;
+
+  const resolvedIds = comments.filter((c) => c.resolvedAt).map((c) => c.id);
+  const archive = async () => {
+    const n = resolvedIds.length;
+    if (!confirm(`Archive ${n} resolved ${n === 1 ? "comment" : "comments"}? ${n === 1 ? "It comes off this page and the client's, and stays" : "They come off this page and the client's, and stay"} under "All comments".`)) return;
+    setArchiving(true);
+    try {
+      const r = await api.actions.archive!();
+      if (!r.ok) throw new Error(r.error);
+      api.update((list) => list.filter((c) => !r.ids?.includes(c.id)));
+      api.setArchived(r.archived ?? []);
+      api.setActive(null);
+    } catch {
+      alert("Couldn't archive. Please try again.");
+    }
+    setArchiving(false);
+  };
 
   const waiting = new Set(comments.filter((c) => !c.resolvedAt && !c.fromTeam).map((c) => c.target));
 
@@ -305,7 +346,7 @@ export function CommentBar({ items }: { items: CommentItem[] }) {
     el.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "center" });
   };
 
-  const all = comments.length > 0 && (
+  const all = comments.length + archivedCount > 0 && (
     <button type="button" className="dx-c-all" aria-expanded={listing} onClick={() => setListing(true)}>
       All comments
     </button>
@@ -324,6 +365,11 @@ export function CommentBar({ items }: { items: CommentItem[] }) {
           {openCount > 0 && (
             <button type="button" onClick={next}>
               Next comment
+            </button>
+          )}
+          {api.actions.archive && resolvedIds.length > 0 && (
+            <button type="button" className="dx-c-all" onClick={archive} disabled={archiving}>
+              {archiving ? "Archiving…" : `Archive resolved (${resolvedIds.length})`}
             </button>
           )}
         </>

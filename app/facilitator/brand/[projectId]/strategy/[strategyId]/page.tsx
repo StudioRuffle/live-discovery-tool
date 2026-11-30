@@ -7,7 +7,7 @@ import { computeCoverage } from "@/lib/brand/sections";
 import { deleteStrategy } from "../../../strategy-actions";
 import { DeleteDraftButton } from "./delete-draft-button";
 import { StrategyDraft, type DraftSection } from "./strategy-draft";
-import { loadComments } from "@/lib/brand/comments";
+import { loadArchive, loadComments } from "@/lib/brand/comments";
 import { PUBLISHED_ID, viewFromRows, type Published } from "@/lib/brand/view";
 import { DecisionsEditor, type DecisionRow, type OverviewRow } from "./decisions-editor";
 import { DECISIONS, OVERVIEW_ID, shortBrand, type DecisionContent, type OverviewContent } from "@/lib/brand/decisions";
@@ -122,6 +122,7 @@ export default async function StrategyPage({
             published={published}
             shareToken={evidence.shareToken ?? null}
             comments={isDecisions ? await loadComments(supabase, strategyId) : null}
+          archivedComments={isDecisions ? await loadArchive(supabase, strategyId) : []}
           look={evidence.look ?? "brandless"}
           />
         ) : (

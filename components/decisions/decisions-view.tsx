@@ -307,6 +307,15 @@ export function DecisionsView({ data, editor, look = "plain", nav = false, logoU
           </div>
         </section>
       )}
+      {!editing && (
+        // On the client's page and at the end of the PDF.
+        <footer className="dx-built">
+          <a href="https://www.studioruffle.com/" target="_blank" rel="noopener">
+            Built by Studio Ruffle
+          </a>
+        </footer>
+      )}
+
       <LooseComments known={new Set(items.map((i) => i.target))} />
       <CommentBar items={items} />
     </div>

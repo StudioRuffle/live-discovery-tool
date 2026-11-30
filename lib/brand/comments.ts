@@ -36,3 +36,14 @@ export async function loadComments(supabase: ReturnType<typeof createAdminClient
   if (error) return null;
   return (data ?? []).map(toComment);
 }
+
+// Resolved comments that have been cleared off the page are kept here, in one
+// row of brand_strategy_sections, so they can still be read by the team.
+export const ARCHIVE_ID = "comment_archive";
+
+export async function loadArchive(supabase: ReturnType<typeof createAdminClient>, strategyId: string): Promise<StrategyComment[]> {
+  const { data, error } = await supabase.from("brand_strategy_sections").select("content").match({ strategy_id: strategyId, section_id: ARCHIVE_ID }).maybeSingle();
+  // An unreadable archive must not be mistaken for an empty one, or the next save would replace it.
+  if (error) throw new Error(error.message);
+  return (data?.content as { comments?: StrategyComment[] } | null)?.comments ?? [];
+}

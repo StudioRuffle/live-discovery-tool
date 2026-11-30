@@ -6,7 +6,7 @@ import { DECISIONS, OVERVIEW_ID, type DecisionContent, type NeverItem, type Over
 import { buildView, sameView, type Published } from "@/lib/brand/view";
 import { useComments } from "@/components/decisions/comments";
 import type { StrategyComment } from "@/lib/brand/comments";
-import { deleteComment, listStrategyComments, replyToComment, resolveComments } from "../../../comment-actions";
+import { archiveResolved, deleteComment, listStrategyComments, replyToComment, resolveComments } from "../../../comment-actions";
 import { SITE_URL } from "@/lib/site-config";
 import type { PhaseId } from "@/lib/types";
 import { createShareLink, describeDraftImages, revokeShareLink } from "../../../strategy-actions";
@@ -48,6 +48,7 @@ export function DecisionsEditor({
   shareToken: initialShareToken,
   look: initialLook,
   comments: initialComments,
+  archivedComments,
 }: {
   strategyId: string;
   brand: string;
@@ -58,6 +59,7 @@ export function DecisionsEditor({
   shareToken: string | null;
   look: "branded" | "brandless";
   comments: StrategyComment[] | null;
+  archivedComments: StrategyComment[];
 }) {
   const comments = useComments(
     initialComments,
@@ -66,8 +68,10 @@ export function DecisionsEditor({
       add: (target, body) => replyToComment({ strategyId, target, body }),
       resolve: (ids, resolved) => resolveComments({ strategyId, ids, resolved }),
       remove: (id) => deleteComment({ strategyId, id }),
+      archive: () => archiveResolved(strategyId),
     },
-    true
+    true,
+    archivedComments
   );
   const [decisions, setDecisions] = useState<Record<string, DecisionRow>>(() => Object.fromEntries(rows.map((r) => [r.id, r])));
   const [overview, setOverview] = useState<OverviewRow>(initialOverview);

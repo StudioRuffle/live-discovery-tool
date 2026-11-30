@@ -2166,3 +2166,22 @@
 .dx-close-extra { display: grid; gap: 12px; max-width: 360px; margin: 28px auto 0; font-size: 14px; }
 .dx-close-extra label > span { display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.68); }
 .dx.dx-edit .dx-eyebrow .dx-input { text-transform: inherit; letter-spacing: inherit; }
+
+/* The small maker's tag at the very foot. */
+.dx .dx-built { padding: 28px 16px 40px; text-align: center; font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
+.dx .dx-built a { color: rgba(255, 255, 255, 0.68); text-decoration: none; }
+.dx .dx-built a:hover { color: #fff; text-decoration: underline; text-underline-offset: 4px; }
+@media print {
+  .dx .dx-built { padding: 0 16px 40px; font-size: 14px; break-inside: avoid; }
+}
+
+/* Spacing in the PDF, kept close enough that the strategy ends on its fifth page. */
+@media print {
+  .dx .dx-decision { padding: 18px 0 20px; }
+  .dx { --dx-row: 42px; }
+  .dx .dx-phase { padding-top: 52px; padding-bottom: 36px; }
+  .dx .dx-never { padding-top: 24px; padding-bottom: 0; }
+  .dx .dx-never-item { padding-block: 10px; }
+  .dx .dx-never-box { padding-block: 32px 10px; }
+  .dx .dx-built { padding: 20px 16px 20px; }
+}
